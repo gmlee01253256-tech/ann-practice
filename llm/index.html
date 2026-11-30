@@ -1526,12 +1526,16 @@ const WMO = { 0: "맑음", 1: "대체로 맑음", 2: "구름 조금", 3: "흐림
   77: "싸락눈", 80: "약한 소나기", 81: "소나기", 82: "강한 소나기", 85: "약한 눈보라", 86: "눈보라", 95: "뇌우", 96: "우박 동반 뇌우", 99: "강한 우박 뇌우" };
 function cityIn(text) { return Object.keys(CITY_EN).find(c => text.includes(c)); }
 async function geocode(name) {
-  const tries = [name.replace(/(특별시|광역시|특별자치시|특별자치도|시|도)$/, ""), CITY_EN[name.replace(/(특별시|광역시|시)$/, "")], name].filter(Boolean);
+  const base = name.replace(/(특별시|광역시|특별자치시|특별자치도|시)$/, "");
+  const tries = [CITY_EN[base], base, name].filter(Boolean);     /* 알려진 도시는 영어 이름으로 먼저 찾음 (같은 이름의 작은 마을 방지) */
   for (const q of [...new Set(tries)]) {
     const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ko&format=json`);
     if (!r.ok) continue;
     const j = await r.json();
-    if (j.results && j.results.length) return j.results.find(x => x.country_code === "KR") || j.results[0];
+    if (j.results && j.results.length) {
+      const kr = j.results.filter(x => x.country_code === "KR"), pool = kr.length && !/^[A-Za-z ]+$/.test(q) ? kr : j.results;
+      return pool.slice().sort((x, y) => (y.population || 0) - (x.population || 0))[0];   /* 인구가 가장 많은 곳 */
+    }
   }
   return null;
 }
