@@ -3,172 +3,188 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LLM 기반 자동 데이터분석</title>
+<title>이강민 비서 · LLM 기반 자동 데이터분석</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  /* 지난 두 과제(회귀·신경망) 사이트와 같은 모눈종이 바탕을 이어 쓰고, 오른쪽을 대화창으로 바꾼 구성 */
+  /* 따뜻한 아이보리 바탕 + 테라코타 포인트, 답변은 명조체로 읽기 편하게, 대화창 중심의 차분한 구성 */
   :root {
-    --ink: #1d2b44; --muted: #5d6b82; --paper: #f6f8fb; --grid: #e3e8f0; --panel: #ffffff;
-    --line: #d0d7e2; --field: #ffffff; --ann: #2b6cb0; --lin: #d64545; --val: #e8963a;
-    --good: #23845a; --focus: #8fb3e6; --user: #1d2b44; --user-ink: #ffffff; --soft: #eef2f8;
+    --ink: #3d3929; --muted: #84817a; --paper: #faf9f5; --panel: #ffffff; --side: #f5f4ee;
+    --line: #e6e3d8; --field: #ffffff; --accent: #c96442; --accent-ink: #ffffff; --accent-soft: #f6e6de;
+    --ann: #c96442; --lin: #4a6fa5; --val: #d4a24c; --good: #5f8d4e; --grid: #ece9df;
+    --focus: #e3a58c; --user: #efece2; --user-ink: #3d3929; --soft: #f5f4ee;
     --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --font-serif: "Noto Serif KR", "AppleMyungjo", "Batang", serif;
     --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --ink: #e4e9f2; --muted: #9aa7bc; --paper: #121826; --grid: #1c2435; --panel: #182033;
-      --line: #2e3a52; --field: #121a2a; --ann: #6ea8ef; --lin: #f07a7a; --val: #f0ae5c;
-      --good: #5cc795; --focus: #4d78b3; --user: #3a5584; --user-ink: #ffffff; --soft: #1f2940; color-scheme: dark;
+      --ink: #ecebe4; --muted: #a29f95; --paper: #262624; --panel: #30302e; --side: #2b2b29;
+      --line: #43423e; --field: #30302e; --accent: #d97757; --accent-ink: #ffffff; --accent-soft: #4a3329;
+      --ann: #e08a6c; --lin: #7fa3d6; --val: #e0b862; --good: #8dbb79; --grid: #3a3936;
+      --focus: #a8573c; --user: #3d3c38; --user-ink: #ecebe4; --soft: #2b2b29; color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --ink: #e4e9f2; --muted: #9aa7bc; --paper: #121826; --grid: #1c2435; --panel: #182033;
-    --line: #2e3a52; --field: #121a2a; --ann: #6ea8ef; --lin: #f07a7a; --val: #f0ae5c;
-    --good: #5cc795; --focus: #4d78b3; --user: #3a5584; --user-ink: #ffffff; --soft: #1f2940; color-scheme: dark;
+    --ink: #ecebe4; --muted: #a29f95; --paper: #262624; --panel: #30302e; --side: #2b2b29;
+    --line: #43423e; --field: #30302e; --accent: #d97757; --accent-ink: #ffffff; --accent-soft: #4a3329;
+    --ann: #e08a6c; --lin: #7fa3d6; --val: #e0b862; --good: #8dbb79; --grid: #3a3936;
+    --focus: #a8573c; --user: #3d3c38; --user-ink: #ecebe4; --soft: #2b2b29; color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding-inline: 16px; font-family: var(--font-body); color: var(--ink); line-height: 1.6;
-    background-color: var(--paper);
-    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-  header { max-width: 1240px; margin: 0 auto; padding-block: 32px 8px; }
-  h1 { font-size: 1.9rem; margin: 0 0 6px; letter-spacing: -0.02em; text-wrap: balance; }
-  header p { margin: 0; color: var(--muted); max-width: 80ch; }
-  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 0.82rem; }
-  .flow span { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
-  .flow span.llm { border-color: var(--ann); color: var(--ann); font-weight: 500; }
-  .flow span.prog { border-color: var(--good); color: var(--good); font-weight: 500; }
+  body { margin: 0; padding-inline: 20px; font-family: var(--font-body); color: var(--ink); line-height: 1.6; background: var(--paper); }
+  header { max-width: 1240px; margin: 0 auto; padding-block: 30px 6px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .logo { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center;
+    font-family: var(--font-serif); font-size: 1.6rem; font-weight: 600; flex: none; }
+  .head-text { flex: 1 1 420px; min-width: 0; }
+  h1 { font-family: var(--font-serif); font-weight: 500; font-size: 2rem; margin: 0; letter-spacing: -0.01em; line-height: 1.2; }
+  h1 small { font-family: var(--font-body); font-size: 0.95rem; color: var(--muted); font-weight: 400; margin-left: 6px; }
+  header p { margin: 4px 0 0; color: var(--muted); max-width: 80ch; font-size: 0.95rem; }
+  .flow { max-width: 1240px; margin: 14px auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.8rem; }
+  .flow span { background: var(--side); border: 1px solid var(--line); border-radius: 99px; padding: 3px 11px; color: var(--muted); }
+  .flow span.llm { color: var(--accent); border-color: var(--accent-soft); background: var(--accent-soft); }
+  .flow span.prog { color: var(--good); }
   .flow i { color: var(--muted); font-style: normal; }
   main {
-    max-width: 1240px; margin: 0 auto; padding-block: 14px 40px;
-    display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start;
+    max-width: 1240px; margin: 0 auto; padding-block: 18px 40px;
+    display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 22px; align-items: start;
   }
   @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
-  .col { display: grid; gap: 16px; min-width: 0; }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
-  h2 { font-size: 1.02rem; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .col { display: grid; gap: 14px; min-width: 0; }
+  section { background: var(--side); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; min-width: 0; }
+  h2 { font-size: 0.98rem; font-weight: 600; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   h2 small { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
-  label { display: block; font-size: 0.86rem; font-weight: 500; margin: 10px 0 4px; }
-  .hint { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
+  label { display: block; font-size: 0.85rem; font-weight: 500; margin: 10px 0 4px; }
+  .hint { font-size: 0.79rem; color: var(--muted); margin: 6px 0 0; }
   textarea, input, select {
     width: 100%; font: inherit; font-size: 0.92rem; color: var(--ink);
-    border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; background: var(--field);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; background: var(--field);
   }
   button {
-    font: inherit; font-weight: 500; border-radius: 6px; padding: 8px 14px; cursor: pointer;
-    border: 1px solid var(--ink); background: var(--panel); color: var(--ink);
+    font: inherit; font-weight: 500; border-radius: 10px; padding: 8px 14px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); transition: background .15s, border-color .15s;
   }
-  button:hover { background: var(--grid); }
-  button.primary { background: var(--ink); color: var(--panel); width: 100%; padding: 10px; }
-  button.primary:hover { opacity: 0.9; background: var(--ink); }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); width: 100%; padding: 10px; }
+  button.primary:hover { filter: brightness(1.06); }
   button:disabled { opacity: 0.45; cursor: default; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+  code { font-family: var(--font-mono); font-size: 0.85em; }
   .btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .btns button { flex: 1; font-size: 0.85rem; }
-  .msg { font-size: 0.83rem; margin: 8px 0 0; min-height: 1.2em; }
-  .msg.error { color: var(--lin); }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
-  .seg label { margin: 0; text-align: center; font-size: 0.82rem; padding: 7px 4px; cursor: pointer; border-right: 1px solid var(--line); font-weight: 500; }
-  .seg label:last-child { border-right: 0; }
+  .msg { font-size: 0.82rem; margin: 8px 0 0; min-height: 1.2em; color: var(--muted); }
+  .msg.error { color: #c0392b; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--grid); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg label { margin: 0; text-align: center; font-size: 0.82rem; padding: 6px 4px; cursor: pointer; border-radius: 8px; font-weight: 500; color: var(--muted); }
   .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .seg label:has(input:checked) { background: var(--ink); color: var(--panel); }
-  .seg label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
-  .pill { display: inline-block; font-size: 0.74rem; padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
-  .pill.off { color: var(--muted); } .pill.load { color: var(--val); } .pill.on { color: var(--good); } .pill.bad { color: var(--lin); }
-  .bar { height: 6px; border-radius: 99px; background: var(--grid); overflow: hidden; margin-top: 8px; }
-  .bar > div { height: 100%; width: 0; background: var(--ann); transition: width .2s; }
+  .seg label:has(input:checked) { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .seg label:has(input:focus-visible) { outline: 3px solid var(--focus); }
+  .pill { display: inline-block; font-size: 0.73rem; padding: 1px 9px; border-radius: 99px; background: var(--grid); color: var(--muted); white-space: nowrap; font-weight: 500; }
+  .pill.load { background: #f7ecd2; color: #9a6b12; } .pill.on { background: #e3eedc; color: #3f6e2f; } .pill.bad { background: #f6dcd6; color: #a33a22; }
+  .bar { height: 5px; border-radius: 99px; background: var(--grid); overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
   .drop {
     display: grid; place-items: center; text-align: center; gap: 2px; cursor: pointer; margin: 0;
-    border: 1.5px dashed var(--muted); border-radius: 8px; padding: 14px 10px; background: var(--field); font-weight: 400;
+    border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px 10px; background: var(--panel); font-weight: 400;
   }
-  .drop:hover, .drop.over { border-color: var(--ann); background: var(--grid); }
-  .drop b { font-size: 0.92rem; } .drop span { font-size: 0.78rem; color: var(--muted); }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop b { font-size: 0.9rem; font-weight: 500; } .drop span { font-size: 0.78rem; color: var(--muted); }
   .drop:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .cols { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-  .cols span { font-size: 0.76rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; background: var(--field); }
+  .cols span { font-size: 0.75rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; background: var(--panel); }
   .cols span.cat { border-style: dashed; }
-  .tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 0.84rem; }
+  .tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 0.83rem; }
   .tools li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; }
-  .tools code { font-family: var(--font-mono); font-size: 0.76rem; color: var(--good); }
+  .tools code { font-size: 0.74rem; color: var(--accent); }
   .tools span { color: var(--muted); }
   details.more { font-size: 0.85rem; margin-top: 8px; }
   details.more summary { cursor: pointer; color: var(--muted); }
   details.more textarea { height: 110px; margin-top: 6px; font-family: var(--font-mono); font-size: 0.76rem; white-space: pre; }
 
   /* ---------- 대화창 ---------- */
-  .chat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 40px); min-height: 560px; max-height: 1100px; padding: 0; position: sticky; top: 20px; }
-  @media (max-width: 900px) { .chat { position: static; height: 80vh; } }
-  .chat-head { padding: 12px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .chat-head h2 { margin: 0; }
-  .log { overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+  .chat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 40px); min-height: 560px; max-height: 1100px;
+    padding: 0; position: sticky; top: 20px; background: var(--panel); border-radius: 20px; box-shadow: 0 1px 3px rgba(60,50,30,.05), 0 8px 30px rgba(60,50,30,.05); }
+  @media (max-width: 900px) { .chat { position: static; height: 82vh; } }
+  .chat-head { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chat-head h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-family: var(--font-serif); font-weight: 500; font-size: 1.08rem; }
+  .chat-head button { font-size: .8rem; padding: 5px 12px; background: transparent; }
+  .log { overflow-y: auto; padding: 22px clamp(16px, 4vw, 48px); display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
   .m { max-width: 100%; min-width: 0; }
-  .m.user { align-self: flex-end; max-width: 80%; background: var(--user); color: var(--user-ink); padding: 8px 14px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .m.user { align-self: flex-end; max-width: 78%; background: var(--user); color: var(--user-ink); padding: 9px 16px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .m.bot { align-self: stretch; display: grid; gap: 10px; }
-  .who { font-size: 0.76rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
-  .who b { color: var(--ink); font-weight: 500; }
-  .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .who { font-size: 0.8rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .who b { color: var(--ink); font-weight: 600; }
+  .avatar { width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center;
+    font-family: var(--font-serif); font-weight: 600; font-size: 0.85rem; flex: none; }
+  .avatar.lg { width: 30px; height: 30px; border-radius: 9px; font-size: 0.95rem; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-serif); font-size: 1.02rem; line-height: 1.8; }
+  .text.hint { font-family: var(--font-body); font-size: 0.8rem; line-height: 1.5; }
   .text.thinking { color: var(--muted); }
-  .text.thinking::after { content: "▍"; animation: blink 1s steps(1) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  .plan { font-size: 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); padding: 6px 10px; }
+  .text.thinking::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite; vertical-align: middle; }
+  @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+  .plan { font-size: 0.79rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); padding: 6px 12px; }
   .plan summary { cursor: pointer; color: var(--muted); }
-  .plan summary b { color: var(--ann); font-weight: 500; }
-  .plan pre { margin: 6px 0 2px; font-family: var(--font-mono); font-size: 0.74rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); min-width: 0; }
-  .card h3 { font-size: 0.92rem; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .card h3 code { font-family: var(--font-mono); font-size: 0.74rem; color: var(--good); font-weight: 400; }
-  .card.err { border-color: var(--lin); }
-  .card.err h3 { color: var(--lin); }
-  .card .status { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .plan summary b { color: var(--accent); font-weight: 500; }
+  .plan pre { margin: 6px 0 2px; font-family: var(--font-mono); font-size: 0.73rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--panel); min-width: 0; }
+  .card h3 { font-size: 0.92rem; font-weight: 600; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .card h3 code { font-size: 0.72rem; color: var(--accent); font-weight: 400; background: var(--accent-soft); padding: 0 6px; border-radius: 5px; }
+  .card.err { border-color: #e2b1a5; }
+  .card.err h3 { color: #b0452c; }
+  .card .status { font-family: var(--font-mono); font-size: 0.77rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .chart-box { position: relative; height: 260px; margin-top: 6px; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
   .tbl { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
-  th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+  th { color: var(--muted); font-weight: 500; font-size: 0.79rem; }
   td.win { font-weight: 700; }
-  .eq { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+  .eq { font-family: var(--font-mono); font-size: 0.79rem; color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
   .big { display: flex; gap: 10px; flex-wrap: wrap; }
-  .big > div { flex: 1 1 150px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
-  .big .k { font-size: 0.78rem; color: var(--muted); }
-  .big .v { font-size: 1.5rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .big > div { flex: 1 1 150px; background: var(--soft); border-radius: 12px; padding: 9px 13px; }
+  .big .k { font-size: 0.77rem; color: var(--muted); }
+  .big .v { font-size: 1.5rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
   .big .v.ann { color: var(--ann); } .big .v.lin { color: var(--lin); font-size: 1.2rem; } .big .v.good { color: var(--good); font-size: 1.2rem; }
-  .hbar { display: grid; grid-template-columns: 120px 1fr 52px; gap: 8px; align-items: center; font-size: 0.82rem; margin: 3px 0; }
-  .hbar .track { height: 12px; background: var(--grid); border-radius: 3px; position: relative; overflow: hidden; }
+  .hbar { display: grid; grid-template-columns: 110px 1fr 52px; gap: 8px; align-items: center; font-size: 0.82rem; margin: 4px 0; }
+  .hbar .track { height: 12px; background: var(--grid); border-radius: 4px; position: relative; overflow: hidden; }
   .hbar .fill { position: absolute; top: 0; bottom: 0; }
-  .hbar .fill.pos { background: var(--ann); left: 50%; } .hbar .fill.neg { background: var(--lin); right: 50%; }
+  .hbar .fill.pos { background: var(--lin); left: 50%; } .hbar .fill.neg { background: var(--ann); right: 50%; }
   .hbar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); }
   .hbar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   .hbar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .composer { border-top: 1px solid var(--line); padding: 12px 14px; display: grid; gap: 8px; }
+  .composer { padding: 10px 18px 16px; display: grid; gap: 8px; }
   .sugg { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-  .sugg button { flex: none; font-size: 0.8rem; font-weight: 400; padding: 4px 10px; border-radius: 99px; border-color: var(--line); background: var(--field); }
-  .sugg button:hover { border-color: var(--ann); }
-  .send { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-  .send textarea { height: 46px; min-height: 46px; max-height: 140px; resize: vertical; font-size: 0.95rem; line-height: 1.45; }
-  .send button { padding-inline: 18px; }
-  footer { max-width: 1240px; margin: 0 auto; padding-block: 0 32px; font-size: 0.8rem; color: var(--muted); }
+  .sugg button { flex: none; font-size: 0.79rem; font-weight: 400; padding: 5px 12px; border-radius: 99px; background: var(--panel); color: var(--muted); }
+  .sugg button:hover { border-color: var(--accent); color: var(--ink); }
+  .send { position: relative; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); padding: 10px 56px 10px 14px;
+    box-shadow: 0 2px 10px rgba(60,50,30,.06); }
+  .send:focus-within { border-color: var(--focus); }
+  .send textarea { border: 0; padding: 4px 2px; height: 52px; min-height: 30px; max-height: 160px; resize: none; font-size: 0.98rem; line-height: 1.5; background: transparent; }
+  .send textarea:focus-visible { outline: none; }
+  .send button { position: absolute; right: 10px; bottom: 10px; width: 36px; height: 36px; padding: 0; border-radius: 10px; display: grid; place-items: center; }
+  .send button svg { width: 18px; height: 18px; }
+  footer { max-width: 1240px; margin: 0 auto; padding-block: 0 32px; font-size: 0.78rem; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>LLM 기반 자동 데이터분석</h1>
-  <p>오픈소스 LLM과 한국어로 일상 대화를 나누다가 분석을 요청하면, LLM이 할 일을 골라 지금까지 만든 프로그램(선형·비선형회귀, 인공신경망)을 직접 실행하고 결과를 설명합니다. LLM은 서버 없이 이 브라우저 안에서 돌아갑니다.</p>
-  <div class="flow" aria-label="동작 순서">
-    <span>사용자 문장</span><i>→</i>
-    <span class="llm">오픈소스 LLM: 실행할 프로그램을 JSON으로 결정</span><i>→</i>
-    <span class="prog">JavaScript 프로그램 실행 (회귀 · 신경망)</span><i>→</i>
-    <span>표·그래프</span><i>→</i>
-    <span class="llm">LLM: 결과 숫자로 설명</span>
+  <div class="logo" aria-hidden="true">이</div>
+  <div class="head-text">
+    <h1>이강민 비서 <small>LLM 기반 자동 데이터분석 시스템</small></h1>
+    <p>오픈소스 LLM으로 움직이는 개인 비서입니다. 일상 대화를 나누다가 분석을 요청하면 지금까지 만든 프로그램(선형·비선형회귀, 인공신경망)을 직접 실행하고 결과를 설명합니다. LLM은 서버 없이 이 브라우저 안에서 돌아갑니다.</p>
   </div>
 </header>
+<div class="flow" aria-label="동작 순서">
+  <span>사용자 문장</span><i>→</i>
+  <span class="llm">오픈소스 LLM: 실행할 프로그램을 JSON으로 결정</span><i>→</i>
+  <span class="prog">JavaScript 프로그램 실행 (회귀 · 신경망 · 날씨)</span><i>→</i>
+  <span>표·그래프</span><i>→</i>
+  <span class="llm">LLM: 결과 숫자로 설명</span>
+</div>
 
 <main>
   <div class="col">
@@ -247,8 +263,8 @@
 
   <section class="chat">
     <div class="chat-head">
-      <h2>대화로 분석하기</h2>
-      <button type="button" id="resetBtn" style="font-size:.8rem;padding:4px 10px">대화 지우기</button>
+      <h2><span class="avatar lg" aria-hidden="true">이</span>이강민 비서</h2>
+      <button type="button" id="resetBtn">새 대화</button>
     </div>
     <div class="log" id="log" aria-live="polite"></div>
     <div class="composer">
@@ -263,8 +279,8 @@
         <button type="button">오늘 과제하느라 너무 피곤해</button>
       </div>
       <form class="send" id="sendForm">
-        <textarea id="input" placeholder="예) 무게로 연비를 예측하는 회귀 분석 해줘" aria-label="메시지"></textarea>
-        <button type="submit" class="primary" id="sendBtn" style="width:auto">보내기</button>
+        <textarea id="input" placeholder="이강민 비서에게 무엇이든 물어보세요" aria-label="메시지"></textarea>
+        <button type="submit" class="primary" id="sendBtn" aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </form>
     </div>
   </section>
@@ -1238,7 +1254,7 @@ function scrollDown() { log.scrollTop = log.scrollHeight; }
 function addUser(text) { const d = document.createElement("div"); d.className = "m user"; d.textContent = text; log.appendChild(d); scrollDown(); }
 function addBot(who) {
   const d = document.createElement("div"); d.className = "m bot";
-  d.innerHTML = `<div class="who"><b>도우미</b><span>${esc(who)}</span></div>`;
+  d.innerHTML = `<div class="who"><span class="avatar" aria-hidden="true">이</span><b>이강민 비서</b><span>${esc(who)}</span></div>`;
   log.appendChild(d); scrollDown();
   return d;
 }
@@ -1675,7 +1691,7 @@ function plannerSystem() {
   const M = state.model;
   const model = !M ? "없음" : M.type === "ann" ? `인공신경망 (목표 ${M.target}, 입력 ${M.design.spec.map(s => s.name).join(", ")})` : `회귀 (x=${M.x}, y=${M.y})`;
   const recent = state.history.slice(-3).map(h => `사용자: ${h.user}\n실행: ${h.did}`).join("\n") || "없음";
-  return `너는 데이터 분석 프로그램을 조작하는 도우미다. 사용자의 말을 읽고 실행할 도구를 골라 JSON 하나로만 답한다. 설명 문장은 쓰지 않는다.
+  return `너는 '이강민 비서'라는 이름의 개인 비서이며, 데이터 분석 프로그램을 조작한다. 사용자의 말을 읽고 실행할 도구를 골라 JSON 하나로만 답한다. 설명 문장은 쓰지 않는다.
 
 도구 목록:
 - load_example: 예제 데이터(자동차 연비 Auto MPG)를 불러온다. args: {}
@@ -1800,13 +1816,13 @@ const FAQ = [
 ];
 /* LLM 없이 쓸 때의 간단한 일상 대화 */
 const SMALLTALK = [
-  [/안녕|하이|hello|hi\b|반가/, "안녕하세요! 만나서 반가워요. 오늘 하루는 어떠세요?"],
+  [/안녕|하이|hello|hi\b|반가/, "안녕하세요! 이강민 비서예요. 오늘 하루는 어떠세요?"],
   [/고마워|감사|땡큐|thank/, "천만에요! 언제든 편하게 말 걸어 주세요."],
   [/피곤|힘들|지쳤|졸려/, "많이 지치셨군요. 오늘은 무리하지 말고 잠깐이라도 푹 쉬어 보세요. 따뜻한 차 한 잔도 도움이 될 거예요."],
   [/심심|지루/, "심심할 땐 산책을 하거나 좋아하는 노래를 들어 보는 건 어때요? 아니면 저랑 자동차 연비 데이터로 신경망을 학습시켜 보는 것도 재미있어요."],
   [/배고|점심|저녁|메뉴|뭐 먹/, "따뜻한 국밥이나 김치찌개 어때요? 가볍게 먹고 싶다면 샌드위치나 샐러드도 좋아요."],
   [/기분|행복|좋아|신나/, "좋은 일이 있으셨나 봐요! 저도 덩달아 기분이 좋아지네요."],
-  [/이름|누구|넌 뭐|너는 뭐/, "저는 오픈소스 LLM으로 움직이는 데이터 분석 도우미예요. 일상 대화도 하고, 말로 회귀분석이나 신경망 학습도 실행할 수 있어요."],
+  [/이름|누구|넌 뭐|너는 뭐/, "저는 이강민 비서예요. 오픈소스 LLM으로 움직이는 개인 비서예요. 일상 대화도 하고, 말로 회귀분석이나 신경망 학습도 실행할 수 있어요."],
   [/시험|과제|공부/, "공부하느라 고생 많으세요. 조금씩 나눠서 하면 생각보다 금방 끝날 거예요. 응원할게요!"],
   [/뉴스|주가|환율/, "죄송해요, 뉴스나 주가 같은 실시간 정보는 알 수 없어요. 날씨나 현재 시각은 물어보시면 알려 드릴게요."],
   [/잘 자|굿밤|bye|잘 있어|다음에/, "좋은 하루 마무리하세요! 다음에 또 이야기해요."]
@@ -1821,12 +1837,12 @@ const planText = p => p.actions.map(a => `${a.tool}(${Object.entries(a.args).fil
 
 function explainMessages(text, results) {
   return [
-    { role: "system", content: "너는 친근한 한국어 도우미다(데이터처리개론 수업의 데이터 분석도 돕는다). 반드시 한국어로 답한다. 아래 '실행 결과'에 있는 숫자와 사실만 근거로 사용자의 질문에 3~5문장으로 쉽게 설명한다. 실행 결과에 없는 숫자는 절대 만들지 않는다. 표, 코드, 제목은 쓰지 않는다. R²는 1에 가까울수록, MSE·RMSE·MAE는 작을수록 좋다." },
+    { role: "system", content: "너는 '이강민 비서'라는 이름의 친근한 한국어 개인 비서다(데이터처리개론 수업의 데이터 분석도 돕는다). 반드시 한국어로 답한다. 아래 '실행 결과'에 있는 숫자와 사실만 근거로 사용자의 질문에 3~5문장으로 쉽게 설명한다. 실행 결과에 없는 숫자는 절대 만들지 않는다. 표, 코드, 제목은 쓰지 않는다. R²는 1에 가까울수록, MSE·RMSE·MAE는 작을수록 좋다." },
     { role: "user", content: `질문: ${text}\n\n실행 결과:\n${results.map(r => r.error ? `[${r.tool}] 실패: ${r.error}` : `[${r.tool}] ${r.summary}`).join("\n\n")}` }
   ];
 }
 function chatMessages(text) {
-  const msgs = [{ role: "system", content: `너는 친근하고 다정한 한국어 대화 도우미다. 일상 대화, 잡담, 고민, 추천, 공부 질문 등 무엇이든 자연스럽게 대화한다. 반드시 한국어로, 친구처럼 편하지만 예의 있게 보통 2~5문장으로 답한다. 모르는 사실이나 실시간 정보(뉴스, 주가 등)는 지어내지 말고 모른다고 말한다. 날씨와 현재 시각은 물어보면 조회해 줄 수 있다고 안내한다. 사용자가 원하면 이 사이트의 데이터 분석 기능(예제 데이터 불러오기, 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측)도 안내할 수 있지만, 일상 대화 중에는 굳이 먼저 꺼내지 않는다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
+  const msgs = [{ role: "system", content: `너는 '이강민 비서'라는 이름의 친근하고 다정한 한국어 개인 비서다. 이름을 물으면 이강민 비서라고 소개한다. 일상 대화, 잡담, 고민, 추천, 공부 질문 등 무엇이든 자연스럽게 대화한다. 반드시 한국어로, 친구처럼 편하지만 예의 있게 보통 2~5문장으로 답한다. 모르는 사실이나 실시간 정보(뉴스, 주가 등)는 지어내지 말고 모른다고 말한다. 날씨와 현재 시각은 물어보면 조회해 줄 수 있다고 안내한다. 사용자가 원하면 이 사이트의 데이터 분석 기능(예제 데이터 불러오기, 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측)도 안내할 수 있지만, 일상 대화 중에는 굳이 먼저 꺼내지 않는다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
   state.history.slice(-5).forEach(h => { msgs.push({ role: "user", content: h.user }); msgs.push({ role: "assistant", content: h.reply.slice(0, 400) }); });
   msgs.push({ role: "user", content: text });
   return msgs;
@@ -1890,7 +1906,7 @@ async function handle(text) {
 
 function welcome() {
   const bot = addBot("안내");
-  addText(bot, "안녕하세요! 왼쪽에서 오픈소스 LLM을 연결한 뒤 편하게 말을 걸어 보세요. 일상 대화도 되고, 분석을 말로 요청하면 프로그램을 실행합니다.\n예) “예제 데이터 불러와서 요약해줘”, “마력으로 연비 선형회귀랑 비선형회귀 비교해줘”, “신경망으로 연비 예측 모델 만들어줘”\n엑셀·CSV 파일을 올리면 그 데이터로도 분석할 수 있습니다.");
+  addText(bot, "안녕하세요, 이강민 비서입니다. 왼쪽에서 오픈소스 LLM을 연결한 뒤 편하게 말을 걸어 주세요. 일상 대화도 되고, 분석을 말로 요청하면 프로그램을 실행합니다.\n예) “예제 데이터 불러와서 요약해줘”, “마력으로 연비 선형회귀랑 비선형회귀 비교해줘”, “신경망으로 연비 예측 모델 만들어줘”\n엑셀·CSV 파일을 올리면 그 데이터로도 분석할 수 있습니다.");
 }
 
 /* ===================== 화면 이벤트 ===================== */
