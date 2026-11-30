@@ -160,7 +160,7 @@
 
 <header>
   <h1>LLM 기반 자동 데이터분석</h1>
-  <p>오픈소스 LLM에게 한국어로 말하면, LLM이 할 일을 골라 지금까지 만든 프로그램(선형·비선형회귀, 인공신경망)을 직접 실행하고 결과를 설명합니다. LLM은 서버 없이 이 브라우저 안에서 돌아갑니다.</p>
+  <p>오픈소스 LLM과 한국어로 일상 대화를 나누다가 분석을 요청하면, LLM이 할 일을 골라 지금까지 만든 프로그램(선형·비선형회귀, 인공신경망)을 직접 실행하고 결과를 설명합니다. LLM은 서버 없이 이 브라우저 안에서 돌아갑니다.</p>
   <div class="flow" aria-label="동작 순서">
     <span>사용자 문장</span><i>→</i>
     <span class="llm">오픈소스 LLM: 실행할 프로그램을 JSON으로 결정</span><i>→</i>
@@ -257,6 +257,7 @@
         <button type="button">신경망으로 연비 예측 모델 만들어줘</button>
         <button type="button">무게 3000, 마력 130, 연식 76이면 연비는?</button>
         <button type="button">경사하강법이 뭐야?</button>
+        <button type="button">오늘 과제하느라 너무 피곤해</button>
       </div>
       <form class="send" id="sendForm">
         <textarea id="input" placeholder="예) 무게로 연비를 예측하는 회귀 분석 해줘" aria-label="메시지"></textarea>
@@ -1620,7 +1621,7 @@ function plannerSystem() {
 - regression: 경사하강법 선형회귀 / 2차 비선형회귀. args: {"x": 입력 열 하나, "y": 예측할 열, "model": "linear" | "polynomial" | "both"}
 - train_ann: 인공신경망(MLP) 학습. args: {"target": 예측할 열, "features": [입력 열들] (비우면 전부), "hidden": [16, 8], "lr": 0.01, "epochs": 1000}
 - predict: 마지막으로 학습한 모델로 예측. args: {"values": {열: 값}}
-- chat: 프로그램 실행 없이 대답만 (인사, 개념 질문, 사용법). args: {}
+- chat: 프로그램 실행 없이 대화만 한다. 인사, 일상 대화, 잡담, 고민 상담, 추천, 개념 질문, 사용법 등 데이터 분석을 요청하지 않은 말은 모두 chat. args: {}
 
 현재 데이터 열: ${cols}
 마지막으로 학습한 모델: ${model}
@@ -1630,6 +1631,7 @@ ${recent}
 규칙:
 - 열 이름은 반드시 위 '현재 데이터 열'의 영어 이름으로 쓴다. (예: 마력→horsepower, 무게→weight, 연비→mpg)
 - 사용자가 말하지 않은 hidden, lr, epochs는 넣지 않는다.
+- 사용자가 데이터 분석·그래프·학습·예측을 분명히 요청할 때만 분석 도구를 쓴다. 애매하거나 일상적인 말이면 chat을 고른다.
 - 여러 작업이면 순서대로 최대 3개까지 넣는다.
 - 출력 형식: {"actions": [{"tool": "도구 이름", "args": {...}}]}
 
@@ -1645,6 +1647,10 @@ ${recent}
 사용자: 연비랑 관련이 큰 변수는?
 {"actions": [{"tool": "correlation", "args": {"target": "mpg"}}]}
 사용자: 경사하강법이 뭐야?
+{"actions": [{"tool": "chat", "args": {}}]}
+사용자: 오늘 시험 끝나서 너무 피곤하다
+{"actions": [{"tool": "chat", "args": {}}]}
+사용자: 점심 메뉴 추천해줘
 {"actions": [{"tool": "chat", "args": {}}]}`;
 }
 
@@ -1674,7 +1680,7 @@ function parsePlan(raw) {
 function rulePlan(text) {
   const t = text.toLowerCase(), acts = [], ms = () => mentions(text).map(m => m.col);
   const has = re => re.test(t);
-  if (has(/예제|불러|로드|load/)) acts.push({ tool: "load_example", args: {} });
+  if (has(/예제|데이터.{0,6}(불러|로드)|(불러|로드).{0,6}데이터|load/)) acts.push({ tool: "load_example", args: {} });
   const nums = [...text.matchAll(/-?\d+(?:\.\d+)?/g)];
   const wantPredict = has(/예측해|예상|이면|일 때|일때|라면|얼마|predict/) && nums.length > 0 && !has(/모델 만들|학습|회귀 분석/);
   if (wantPredict) {
@@ -1717,8 +1723,21 @@ const FAQ = [
   [/과적합|overfit/, "과적합은 모델이 학습 데이터에만 지나치게 맞춰져 새 데이터에서 성능이 떨어지는 현상입니다. 이 사이트의 신경망은 L2 정규화와 조기 종료로 과적합을 줄입니다."],
   [/표준화|정규화/, "표준화는 (x − 평균) / 표준편차로 값을 평균 0, 표준편차 1로 바꾸는 것입니다. 단위가 큰 변수 때문에 기울기가 폭발하는 것을 막아 경사하강법이 안정적으로 수렴합니다."]
 ];
+/* LLM 없이 쓸 때의 간단한 일상 대화 */
+const SMALLTALK = [
+  [/안녕|하이|hello|hi\b|반가/, "안녕하세요! 만나서 반가워요. 오늘 하루는 어떠세요?"],
+  [/고마워|감사|땡큐|thank/, "천만에요! 언제든 편하게 말 걸어 주세요."],
+  [/피곤|힘들|지쳤|졸려/, "많이 지치셨군요. 오늘은 무리하지 말고 잠깐이라도 푹 쉬어 보세요. 따뜻한 차 한 잔도 도움이 될 거예요."],
+  [/심심|지루/, "심심할 땐 산책을 하거나 좋아하는 노래를 들어 보는 건 어때요? 아니면 저랑 자동차 연비 데이터로 신경망을 학습시켜 보는 것도 재미있어요."],
+  [/배고|점심|저녁|메뉴|뭐 먹/, "따뜻한 국밥이나 김치찌개 어때요? 가볍게 먹고 싶다면 샌드위치나 샐러드도 좋아요."],
+  [/기분|행복|좋아|신나/, "좋은 일이 있으셨나 봐요! 저도 덩달아 기분이 좋아지네요."],
+  [/이름|누구|넌 뭐|너는 뭐/, "저는 오픈소스 LLM으로 움직이는 데이터 분석 도우미예요. 일상 대화도 하고, 말로 회귀분석이나 신경망 학습도 실행할 수 있어요."],
+  [/시험|과제|공부/, "공부하느라 고생 많으세요. 조금씩 나눠서 하면 생각보다 금방 끝날 거예요. 응원할게요!"],
+  [/날씨|몇 시|시간|뉴스/, "죄송해요, 저는 실시간 정보는 알 수 없어요. 대신 다른 이야기라면 얼마든지 함께할게요."],
+  [/잘 자|굿밤|bye|잘 있어|다음에/, "좋은 하루 마무리하세요! 다음에 또 이야기해요."]
+];
 function ruleChat(text) {
-  const t = text.toLowerCase(), hit = FAQ.find(([re]) => re.test(t));
+  const t = text.toLowerCase(), hit = FAQ.find(([re]) => re.test(t)) || SMALLTALK.find(([re]) => re.test(t));
   return hit ? hit[1] : "이렇게 말해 보세요: \"예제 데이터 불러와서 요약해줘\", \"마력으로 연비 회귀분석 해줘\", \"신경망으로 연비 예측 모델 만들어줘\", \"무게 3000, 마력 130이면 연비는?\"";
 }
 
@@ -1732,8 +1751,8 @@ function explainMessages(text, results) {
   ];
 }
 function chatMessages(text) {
-  const msgs = [{ role: "system", content: `너는 데이터처리개론 수업(선형회귀, 비선형회귀, 경사하강법, 인공신경망)의 도우미다. 반드시 한국어로 3~6문장 이내로 정확하게 답한다. 이 사이트에서는 데이터를 불러와 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측을 대화로 실행할 수 있다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
-  state.history.slice(-3).forEach(h => { msgs.push({ role: "user", content: h.user }); msgs.push({ role: "assistant", content: h.reply.slice(0, 400) }); });
+  const msgs = [{ role: "system", content: `너는 친근하고 다정한 한국어 대화 도우미다. 일상 대화, 잡담, 고민, 추천, 공부 질문 등 무엇이든 자연스럽게 대화한다. 반드시 한국어로, 친구처럼 편하지만 예의 있게 보통 2~5문장으로 답한다. 모르는 사실이나 실시간 정보(오늘 날씨, 뉴스, 현재 시각 등)는 지어내지 말고 모른다고 말한다. 사용자가 원하면 이 사이트의 데이터 분석 기능(예제 데이터 불러오기, 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측)도 안내할 수 있지만, 일상 대화 중에는 굳이 먼저 꺼내지 않는다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
+  state.history.slice(-5).forEach(h => { msgs.push({ role: "user", content: h.user }); msgs.push({ role: "assistant", content: h.reply.slice(0, 400) }); });
   msgs.push({ role: "user", content: text });
   return msgs;
 }
@@ -1796,7 +1815,7 @@ async function handle(text) {
 
 function welcome() {
   const bot = addBot("안내");
-  addText(bot, "안녕하세요! 왼쪽에서 오픈소스 LLM을 연결한 뒤, 하고 싶은 분석을 말로 요청해 보세요.\n예) “예제 데이터 불러와서 요약해줘”, “마력으로 연비 선형회귀랑 비선형회귀 비교해줘”, “신경망으로 연비 예측 모델 만들어줘”\n엑셀·CSV 파일을 올리면 그 데이터로도 분석할 수 있습니다.");
+  addText(bot, "안녕하세요! 왼쪽에서 오픈소스 LLM을 연결한 뒤 편하게 말을 걸어 보세요. 일상 대화도 되고, 분석을 말로 요청하면 프로그램을 실행합니다.\n예) “예제 데이터 불러와서 요약해줘”, “마력으로 연비 선형회귀랑 비선형회귀 비교해줘”, “신경망으로 연비 예측 모델 만들어줘”\n엑셀·CSV 파일을 올리면 그 데이터로도 분석할 수 있습니다.");
 }
 
 /* ===================== 화면 이벤트 ===================== */
