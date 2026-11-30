@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 기반 자동 데이터분석</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* 지난 두 과제(회귀·신경망) 사이트와 같은 모눈종이 바탕을 이어 쓰고, 오른쪽을 대화창으로 바꾼 구성 */
+  :root {
+    --ink: #1d2b44; --muted: #5d6b82; --paper: #f6f8fb; --grid: #e3e8f0; --panel: #ffffff;
+    --line: #d0d7e2; --field: #ffffff; --ann: #2b6cb0; --lin: #d64545; --val: #e8963a;
+    --good: #23845a; --focus: #8fb3e6; --user: #1d2b44; --user-ink: #ffffff; --soft: #eef2f8;
+    --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #e4e9f2; --muted: #9aa7bc; --paper: #121826; --grid: #1c2435; --panel: #182033;
+      --line: #2e3a52; --field: #121a2a; --ann: #6ea8ef; --lin: #f07a7a; --val: #f0ae5c;
+      --good: #5cc795; --focus: #4d78b3; --user: #3a5584; --user-ink: #ffffff; --soft: #1f2940; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #e4e9f2; --muted: #9aa7bc; --paper: #121826; --grid: #1c2435; --panel: #182033;
+    --line: #2e3a52; --field: #121a2a; --ann: #6ea8ef; --lin: #f07a7a; --val: #f0ae5c;
+    --good: #5cc795; --focus: #4d78b3; --user: #3a5584; --user-ink: #ffffff; --soft: #1f2940; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding-inline: 16px; font-family: var(--font-body); color: var(--ink); line-height: 1.6;
+    background-color: var(--paper);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  header { max-width: 1240px; margin: 0 auto; padding-block: 32px 8px; }
+  h1 { font-size: 1.9rem; margin: 0 0 6px; letter-spacing: -0.02em; text-wrap: balance; }
+  header p { margin: 0; color: var(--muted); max-width: 80ch; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 0.82rem; }
+  .flow span { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+  .flow span.llm { border-color: var(--ann); color: var(--ann); font-weight: 500; }
+  .flow span.prog { border-color: var(--good); color: var(--good); font-weight: 500; }
+  .flow i { color: var(--muted); font-style: normal; }
+  main {
+    max-width: 1240px; margin: 0 auto; padding-block: 14px 40px;
+    display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+  .col { display: grid; gap: 16px; min-width: 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+  h2 { font-size: 1.02rem; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  h2 small { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+  label { display: block; font-size: 0.86rem; font-weight: 500; margin: 10px 0 4px; }
+  .hint { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
+  textarea, input, select {
+    width: 100%; font: inherit; font-size: 0.92rem; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; background: var(--field);
+  }
+  button {
+    font: inherit; font-weight: 500; border-radius: 6px; padding: 8px 14px; cursor: pointer;
+    border: 1px solid var(--ink); background: var(--panel); color: var(--ink);
+  }
+  button:hover { background: var(--grid); }
+  button.primary { background: var(--ink); color: var(--panel); width: 100%; padding: 10px; }
+  button.primary:hover { opacity: 0.9; background: var(--ink); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+  .btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btns button { flex: 1; font-size: 0.85rem; }
+  .msg { font-size: 0.83rem; margin: 8px 0 0; min-height: 1.2em; }
+  .msg.error { color: var(--lin); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg label { margin: 0; text-align: center; font-size: 0.82rem; padding: 7px 4px; cursor: pointer; border-right: 1px solid var(--line); font-weight: 500; }
+  .seg label:last-child { border-right: 0; }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg label:has(input:checked) { background: var(--ink); color: var(--panel); }
+  .seg label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .pill { display: inline-block; font-size: 0.74rem; padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+  .pill.off { color: var(--muted); } .pill.load { color: var(--val); } .pill.on { color: var(--good); } .pill.bad { color: var(--lin); }
+  .bar { height: 6px; border-radius: 99px; background: var(--grid); overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; width: 0; background: var(--ann); transition: width .2s; }
+  .drop {
+    display: grid; place-items: center; text-align: center; gap: 2px; cursor: pointer; margin: 0;
+    border: 1.5px dashed var(--muted); border-radius: 8px; padding: 14px 10px; background: var(--field); font-weight: 400;
+  }
+  .drop:hover, .drop.over { border-color: var(--ann); background: var(--grid); }
+  .drop b { font-size: 0.92rem; } .drop span { font-size: 0.78rem; color: var(--muted); }
+  .drop:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cols { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .cols span { font-size: 0.76rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; background: var(--field); }
+  .cols span.cat { border-style: dashed; }
+  .tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 0.84rem; }
+  .tools li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; }
+  .tools code { font-family: var(--font-mono); font-size: 0.76rem; color: var(--good); }
+  .tools span { color: var(--muted); }
+  details.more { font-size: 0.85rem; margin-top: 8px; }
+  details.more summary { cursor: pointer; color: var(--muted); }
+  details.more textarea { height: 110px; margin-top: 6px; font-family: var(--font-mono); font-size: 0.76rem; white-space: pre; }
+
+  /* ---------- 대화창 ---------- */
+  .chat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 40px); min-height: 560px; max-height: 1100px; padding: 0; position: sticky; top: 20px; }
+  @media (max-width: 900px) { .chat { position: static; height: 80vh; } }
+  .chat-head { padding: 12px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chat-head h2 { margin: 0; }
+  .log { overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+  .m { max-width: 100%; min-width: 0; }
+  .m.user { align-self: flex-end; max-width: 80%; background: var(--user); color: var(--user-ink); padding: 8px 14px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .m.bot { align-self: stretch; display: grid; gap: 10px; }
+  .who { font-size: 0.76rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .who b { color: var(--ink); font-weight: 500; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .text.thinking { color: var(--muted); }
+  .text.thinking::after { content: "▍"; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .plan { font-size: 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); padding: 6px 10px; }
+  .plan summary { cursor: pointer; color: var(--muted); }
+  .plan summary b { color: var(--ann); font-weight: 500; }
+  .plan pre { margin: 6px 0 2px; font-family: var(--font-mono); font-size: 0.74rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); min-width: 0; }
+  .card h3 { font-size: 0.92rem; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .card h3 code { font-family: var(--font-mono); font-size: 0.74rem; color: var(--good); font-weight: 400; }
+  .card.err { border-color: var(--lin); }
+  .card.err h3 { color: var(--lin); }
+  .card .status { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chart-box { position: relative; height: 260px; margin-top: 6px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+  td.win { font-weight: 700; }
+  .eq { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+  .big { display: flex; gap: 10px; flex-wrap: wrap; }
+  .big > div { flex: 1 1 150px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  .big .k { font-size: 0.78rem; color: var(--muted); }
+  .big .v { font-size: 1.5rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .big .v.ann { color: var(--ann); } .big .v.lin { color: var(--lin); font-size: 1.2rem; } .big .v.good { color: var(--good); font-size: 1.2rem; }
+  .hbar { display: grid; grid-template-columns: 120px 1fr 52px; gap: 8px; align-items: center; font-size: 0.82rem; margin: 3px 0; }
+  .hbar .track { height: 12px; background: var(--grid); border-radius: 3px; position: relative; overflow: hidden; }
+  .hbar .fill { position: absolute; top: 0; bottom: 0; }
+  .hbar .fill.pos { background: var(--ann); left: 50%; } .hbar .fill.neg { background: var(--lin); right: 50%; }
+  .hbar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+  .hbar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .hbar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .composer { border-top: 1px solid var(--line); padding: 12px 14px; display: grid; gap: 8px; }
+  .sugg { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+  .sugg button { flex: none; font-size: 0.8rem; font-weight: 400; padding: 4px 10px; border-radius: 99px; border-color: var(--line); background: var(--field); }
+  .sugg button:hover { border-color: var(--ann); }
+  .send { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .send textarea { height: 46px; min-height: 46px; max-height: 140px; resize: vertical; font-size: 0.95rem; line-height: 1.45; }
+  .send button { padding-inline: 18px; }
+  footer { max-width: 1240px; margin: 0 auto; padding-block: 0 32px; font-size: 0.8rem; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>LLM 기반 자동 데이터분석</h1>
+  <p>오픈소스 LLM에게 한국어로 말하면, LLM이 할 일을 골라 지금까지 만든 프로그램(선형·비선형회귀, 인공신경망)을 직접 실행하고 결과를 설명합니다. LLM은 서버 없이 이 브라우저 안에서 돌아갑니다.</p>
+  <div class="flow" aria-label="동작 순서">
+    <span>사용자 문장</span><i>→</i>
+    <span class="llm">오픈소스 LLM: 실행할 프로그램을 JSON으로 결정</span><i>→</i>
+    <span class="prog">JavaScript 프로그램 실행 (회귀 · 신경망)</span><i>→</i>
+    <span>표·그래프</span><i>→</i>
+    <span class="llm">LLM: 결과 숫자로 설명</span>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section>
+      <h2>1. 오픈소스 LLM <span class="pill off" id="llmPill">연결 안 됨</span></h2>
+      <div class="seg" role="radiogroup" aria-label="LLM 실행 방식">
+        <label><input type="radio" name="engine" value="webllm" checked>브라우저</label>
+        <label><input type="radio" name="engine" value="ollama">Ollama</label>
+        <label><input type="radio" name="engine" value="rule">LLM 없이</label>
+      </div>
+
+      <div id="paneWebllm">
+        <label for="model">모델 (WebLLM, WebGPU)</label>
+        <select id="model">
+          <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B Instruct · 약 1.1GB (권장)</option>
+          <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen2.5 3B Instruct · 약 2.0GB (더 정확)</option>
+          <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B Instruct · 약 2.3GB</option>
+          <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B Instruct · 약 0.4GB (가벼움)</option>
+        </select>
+        <p class="hint">처음 한 번만 모델을 내려받고, 이후에는 브라우저에 저장된 파일을 씁니다. Chrome·Edge 최신 버전(WebGPU)이 필요합니다.</p>
+      </div>
+
+      <div id="paneOllama" hidden>
+        <label for="ollamaUrl">Ollama 주소</label>
+        <input id="ollamaUrl" value="http://localhost:11434" spellcheck="false">
+        <label for="ollamaModel">모델 이름</label>
+        <input id="ollamaModel" value="qwen2.5:3b" spellcheck="false" list="ollamaList">
+        <datalist id="ollamaList"></datalist>
+        <p class="hint">내 컴퓨터에 설치한 Ollama를 씁니다. 터미널에서 <code>OLLAMA_ORIGINS=*</code> 를 설정한 뒤 <code>ollama serve</code> 로 실행하세요.</p>
+      </div>
+
+      <div id="paneRule" hidden>
+        <p class="hint">LLM 없이 미리 정한 키워드 규칙으로 프로그램을 고릅니다. WebGPU가 없는 기기에서 프로그램 동작만 확인할 때 쓰세요.</p>
+      </div>
+
+      <div class="btns"><button type="button" class="primary" id="loadLlm">LLM 연결</button></div>
+      <div class="bar" id="barWrap" hidden><div id="bar"></div></div>
+      <p class="msg" id="llmMsg"></p>
+    </section>
+
+    <section>
+      <h2>2. 데이터 <small id="dataInfo">없음</small></h2>
+      <label class="drop" id="drop" for="file">
+        <b>엑셀·CSV 파일 올리기</b>
+        <span>끌어다 놓거나 눌러서 고르세요</span>
+        <input type="file" id="file" class="visually-hidden" accept=".xlsx,.csv,.tsv,.txt">
+      </label>
+      <div class="btns">
+        <button type="button" id="exampleBtn">예제: 자동차 연비</button>
+      </div>
+      <details class="more">
+        <summary>엑셀에서 복사해 붙여넣기</summary>
+        <textarea id="paste" spellcheck="false" placeholder="열 이름까지 포함해 표를 붙여넣으세요."></textarea>
+        <button type="button" id="pasteBtn" style="margin-top:6px;font-size:.84rem">붙여넣은 표 사용</button>
+      </details>
+      <div class="cols" id="colList"></div>
+      <p class="msg" id="dataMsg"></p>
+    </section>
+
+    <section>
+      <h2>LLM이 실행할 수 있는 프로그램</h2>
+      <ul class="tools">
+        <li><code>load_example</code><span>예제 데이터 불러오기</span></li>
+        <li><code>data_summary</code><span>열·행 수·기본 통계</span></li>
+        <li><code>correlation</code><span>목표 열과의 상관계수</span></li>
+        <li><code>scatter</code><span>두 열의 산점도</span></li>
+        <li><code>regression</code><span>선형회귀 · 2차 비선형회귀 (1차 과제)</span></li>
+        <li><code>train_ann</code><span>인공신경망 MLP 학습 (2차 과제)</span></li>
+        <li><code>predict</code><span>학습한 모델로 새 값 예측</span></li>
+      </ul>
+      <p class="hint">회귀와 신경망 코드는 지난 과제 사이트의 경사하강법·역전파 코드를 그대로 가져와 함수로 묶었습니다.</p>
+    </section>
+  </div>
+
+  <section class="chat">
+    <div class="chat-head">
+      <h2>대화로 분석하기</h2>
+      <button type="button" id="resetBtn" style="font-size:.8rem;padding:4px 10px">대화 지우기</button>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="composer">
+      <div class="sugg" id="sugg">
+        <button type="button">예제 데이터 불러와서 요약해줘</button>
+        <button type="button">연비랑 상관이 큰 변수 알려줘</button>
+        <button type="button">마력으로 연비 선형회귀랑 비선형회귀 비교해줘</button>
+        <button type="button">신경망으로 연비 예측 모델 만들어줘</button>
+        <button type="button">무게 3000, 마력 130, 연식 76이면 연비는?</button>
+        <button type="button">경사하강법이 뭐야?</button>
+      </div>
+      <form class="send" id="sendForm">
+        <textarea id="input" placeholder="예) 무게로 연비를 예측하는 회귀 분석 해줘" aria-label="메시지"></textarea>
+        <button type="submit" class="primary" id="sendBtn" style="width:auto">보내기</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>데이터처리개론 과제 · 2229374 이강민 · 오픈소스 LLM: Qwen2.5 / Llama 3.2 (WebLLM, MLC) 또는 Ollama · 예제 데이터: Quinlan, R. (1993). Auto MPG, UCI Machine Learning Repository · 올린 파일과 대화 내용은 이 브라우저 밖으로 보내지 않습니다.</footer>
+
+<script type="text/plain" id="exampleData">cylinders,displacement,horsepower,weight,acceleration,model_year,origin,mpg
+8,307.0,130.0,3504,12.0,70,usa,18.0
+8,350.0,165.0,3693,11.5,70,usa,15.0
+8,318.0,150.0,3436,11.0,70,usa,18.0
+8,304.0,150.0,3433,12.0,70,usa,16.0
+8,302.0,140.0,3449,10.5,70,usa,17.0
+8,429.0,198.0,4341,10.0,70,usa,15.0
+8,454.0,220.0,4354,9.0,70,usa,14.0
+8,440.0,215.0,4312,8.5,70,usa,14.0
+8,455.0,225.0,4425,10.0,70,usa,14.0
+8,390.0,190.0,3850,8.5,70,usa,15.0
+8,383.0,170.0,3563,10.0,70,usa,15.0
+8,340.0,160.0,3609,8.0,70,usa,14.0
+8,400.0,150.0,3761,9.5,70,usa,15.0
+8,455.0,225.0,3086,10.0,70,usa,14.0
+4,113.0,95.0,2372,15.0,70,japan,24.0
+6,198.0,95.0,2833,15.5,70,usa,22.0
+6,199.0,97.0,2774,15.5,70,usa,18.0
+6,200.0,85.0,2587,16.0,70,usa,21.0
+4,97.0,88.0,2130,14.5,70,japan,27.0
+4,97.0,46.0,1835,20.5,70,europe,26.0
+4,110.0,87.0,2672,17.5,70,europe,25.0
+4,107.0,90.0,2430,14.5,70,europe,24.0
+4,104.0,95.0,2375,17.5,70,europe,25.0
+4,121.0,113.0,2234,12.5,70,europe,26.0
+6,199.0,90.0,2648,15.0,70,usa,21.0
+8,360.0,215.0,4615,14.0,70,usa,10.0
+8,307.0,200.0,4376,15.0,70,usa,10.0
+8,318.0,210.0,4382,13.5,70,usa,11.0
+8,304.0,193.0,4732,18.5,70,usa,9.0
+4,97.0,88.0,2130,14.5,71,japan,27.0
+4,140.0,90.0,2264,15.5,71,usa,28.0
+4,113.0,95.0,2228,14.0,71,japan,25.0
+6,232.0,100.0,2634,13.0,71,usa,19.0
+6,225.0,105.0,3439,15.5,71,usa,16.0
+6,250.0,100.0,3329,15.5,71,usa,17.0
+6,250.0,88.0,3302,15.5,71,usa,19.0
+6,232.0,100.0,3288,15.5,71,usa,18.0
+8,350.0,165.0,4209,12.0,71,usa,14.0
+8,400.0,175.0,4464,11.5,71,usa,14.0
+8,351.0,153.0,4154,13.5,71,usa,14.0
+8,318.0,150.0,4096,13.0,71,usa,14.0
+8,383.0,180.0,4955,11.5,71,usa,12.0
+8,400.0,170.0,4746,12.0,71,usa,13.0
+8,400.0,175.0,5140,12.0,71,usa,13.0
+6,258.0,110.0,2962,13.5,71,usa,18.0
+4,140.0,72.0,2408,19.0,71,usa,22.0
+6,250.0,100.0,3282,15.0,71,usa,19.0
+6,250.0,88.0,3139,14.5,71,usa,18.0
+4,122.0,86.0,2220,14.0,71,usa,23.0
+4,116.0,90.0,2123,14.0,71,europe,28.0
+4,79.0,70.0,2074,19.5,71,europe,30.0
+4,88.0,76.0,2065,14.5,71,europe,30.0
+4,71.0,65.0,1773,19.0,71,japan,31.0
+4,72.0,69.0,1613,18.0,71,japan,35.0
+4,97.0,60.0,1834,19.0,71,europe,27.0
+4,91.0,70.0,1955,20.5,71,usa,26.0
+4,113.0,95.0,2278,15.5,72,japan,24.0
+4,97.5,80.0,2126,17.0,72,usa,25.0
+4,97.0,54.0,2254,23.5,72,europe,23.0
+4,140.0,90.0,2408,19.5,72,usa,20.0
+4,122.0,86.0,2226,16.5,72,usa,21.0
+8,350.0,165.0,4274,12.0,72,usa,13.0
+8,400.0,175.0,4385,12.0,72,usa,14.0
+8,318.0,150.0,4135,13.5,72,usa,15.0
+8,351.0,153.0,4129,13.0,72,usa,14.0
+8,304.0,150.0,3672,11.5,72,usa,17.0
+8,429.0,208.0,4633,11.0,72,usa,11.0
+8,350.0,155.0,4502,13.5,72,usa,13.0
+8,350.0,160.0,4456,13.5,72,usa,12.0
+8,400.0,190.0,4422,12.5,72,usa,13.0
+3,70.0,97.0,2330,13.5,72,japan,19.0
+8,304.0,150.0,3892,12.5,72,usa,15.0
+8,307.0,130.0,4098,14.0,72,usa,13.0
+8,302.0,140.0,4294,16.0,72,usa,13.0
+8,318.0,150.0,4077,14.0,72,usa,14.0
+4,121.0,112.0,2933,14.5,72,europe,18.0
+4,121.0,76.0,2511,18.0,72,europe,22.0
+4,120.0,87.0,2979,19.5,72,europe,21.0
+4,96.0,69.0,2189,18.0,72,europe,26.0
+4,122.0,86.0,2395,16.0,72,usa,22.0
+4,97.0,92.0,2288,17.0,72,japan,28.0
+4,120.0,97.0,2506,14.5,72,japan,23.0
+4,98.0,80.0,2164,15.0,72,usa,28.0
+4,97.0,88.0,2100,16.5,72,japan,27.0
+8,350.0,175.0,4100,13.0,73,usa,13.0
+8,304.0,150.0,3672,11.5,73,usa,14.0
+8,350.0,145.0,3988,13.0,73,usa,13.0
+8,302.0,137.0,4042,14.5,73,usa,14.0
+8,318.0,150.0,3777,12.5,73,usa,15.0
+8,429.0,198.0,4952,11.5,73,usa,12.0
+8,400.0,150.0,4464,12.0,73,usa,13.0
+8,351.0,158.0,4363,13.0,73,usa,13.0
+8,318.0,150.0,4237,14.5,73,usa,14.0
+8,440.0,215.0,4735,11.0,73,usa,13.0
+8,455.0,225.0,4951,11.0,73,usa,12.0
+8,360.0,175.0,3821,11.0,73,usa,13.0
+6,225.0,105.0,3121,16.5,73,usa,18.0
+6,250.0,100.0,3278,18.0,73,usa,16.0
+6,232.0,100.0,2945,16.0,73,usa,18.0
+6,250.0,88.0,3021,16.5,73,usa,18.0
+6,198.0,95.0,2904,16.0,73,usa,23.0
+4,97.0,46.0,1950,21.0,73,europe,26.0
+8,400.0,150.0,4997,14.0,73,usa,11.0
+8,400.0,167.0,4906,12.5,73,usa,12.0
+8,360.0,170.0,4654,13.0,73,usa,13.0
+8,350.0,180.0,4499,12.5,73,usa,12.0
+6,232.0,100.0,2789,15.0,73,usa,18.0
+4,97.0,88.0,2279,19.0,73,japan,20.0
+4,140.0,72.0,2401,19.5,73,usa,21.0
+4,108.0,94.0,2379,16.5,73,japan,22.0
+3,70.0,90.0,2124,13.5,73,japan,18.0
+4,122.0,85.0,2310,18.5,73,usa,19.0
+6,155.0,107.0,2472,14.0,73,usa,21.0
+4,98.0,90.0,2265,15.5,73,europe,26.0
+8,350.0,145.0,4082,13.0,73,usa,15.0
+8,400.0,230.0,4278,9.5,73,usa,16.0
+4,68.0,49.0,1867,19.5,73,europe,29.0
+4,116.0,75.0,2158,15.5,73,europe,24.0
+4,114.0,91.0,2582,14.0,73,europe,20.0
+4,121.0,112.0,2868,15.5,73,europe,19.0
+8,318.0,150.0,3399,11.0,73,usa,15.0
+4,121.0,110.0,2660,14.0,73,europe,24.0
+6,156.0,122.0,2807,13.5,73,japan,20.0
+8,350.0,180.0,3664,11.0,73,usa,11.0
+6,198.0,95.0,3102,16.5,74,usa,20.0
+6,232.0,100.0,2901,16.0,74,usa,19.0
+6,250.0,100.0,3336,17.0,74,usa,15.0
+4,79.0,67.0,1950,19.0,74,japan,31.0
+4,122.0,80.0,2451,16.5,74,usa,26.0
+4,71.0,65.0,1836,21.0,74,japan,32.0
+4,140.0,75.0,2542,17.0,74,usa,25.0
+6,250.0,100.0,3781,17.0,74,usa,16.0
+6,258.0,110.0,3632,18.0,74,usa,16.0
+6,225.0,105.0,3613,16.5,74,usa,18.0
+8,302.0,140.0,4141,14.0,74,usa,16.0
+8,350.0,150.0,4699,14.5,74,usa,13.0
+8,318.0,150.0,4457,13.5,74,usa,14.0
+8,302.0,140.0,4638,16.0,74,usa,14.0
+8,304.0,150.0,4257,15.5,74,usa,14.0
+4,98.0,83.0,2219,16.5,74,europe,29.0
+4,79.0,67.0,1963,15.5,74,europe,26.0
+4,97.0,78.0,2300,14.5,74,europe,26.0
+4,76.0,52.0,1649,16.5,74,japan,31.0
+4,83.0,61.0,2003,19.0,74,japan,32.0
+4,90.0,75.0,2125,14.5,74,usa,28.0
+4,90.0,75.0,2108,15.5,74,europe,24.0
+4,116.0,75.0,2246,14.0,74,europe,26.0
+4,120.0,97.0,2489,15.0,74,japan,24.0
+4,108.0,93.0,2391,15.5,74,japan,26.0
+4,79.0,67.0,2000,16.0,74,europe,31.0
+6,225.0,95.0,3264,16.0,75,usa,19.0
+6,250.0,105.0,3459,16.0,75,usa,18.0
+6,250.0,72.0,3432,21.0,75,usa,15.0
+6,250.0,72.0,3158,19.5,75,usa,15.0
+8,400.0,170.0,4668,11.5,75,usa,16.0
+8,350.0,145.0,4440,14.0,75,usa,15.0
+8,318.0,150.0,4498,14.5,75,usa,16.0
+8,351.0,148.0,4657,13.5,75,usa,14.0
+6,231.0,110.0,3907,21.0,75,usa,17.0
+6,250.0,105.0,3897,18.5,75,usa,16.0
+6,258.0,110.0,3730,19.0,75,usa,15.0
+6,225.0,95.0,3785,19.0,75,usa,18.0
+6,231.0,110.0,3039,15.0,75,usa,21.0
+8,262.0,110.0,3221,13.5,75,usa,20.0
+8,302.0,129.0,3169,12.0,75,usa,13.0
+4,97.0,75.0,2171,16.0,75,japan,29.0
+4,140.0,83.0,2639,17.0,75,usa,23.0
+6,232.0,100.0,2914,16.0,75,usa,20.0
+4,140.0,78.0,2592,18.5,75,usa,23.0
+4,134.0,96.0,2702,13.5,75,japan,24.0
+4,90.0,71.0,2223,16.5,75,europe,25.0
+4,119.0,97.0,2545,17.0,75,japan,24.0
+6,171.0,97.0,2984,14.5,75,usa,18.0
+4,90.0,70.0,1937,14.0,75,europe,29.0
+6,232.0,90.0,3211,17.0,75,usa,19.0
+4,115.0,95.0,2694,15.0,75,europe,23.0
+4,120.0,88.0,2957,17.0,75,europe,23.0
+4,121.0,98.0,2945,14.5,75,europe,22.0
+4,121.0,115.0,2671,13.5,75,europe,25.0
+4,91.0,53.0,1795,17.5,75,japan,33.0
+4,107.0,86.0,2464,15.5,76,europe,28.0
+4,116.0,81.0,2220,16.9,76,europe,25.0
+4,140.0,92.0,2572,14.9,76,usa,25.0
+4,98.0,79.0,2255,17.7,76,usa,26.0
+4,101.0,83.0,2202,15.3,76,europe,27.0
+8,305.0,140.0,4215,13.0,76,usa,17.5
+8,318.0,150.0,4190,13.0,76,usa,16.0
+8,304.0,120.0,3962,13.9,76,usa,15.5
+8,351.0,152.0,4215,12.8,76,usa,14.5
+6,225.0,100.0,3233,15.4,76,usa,22.0
+6,250.0,105.0,3353,14.5,76,usa,22.0
+6,200.0,81.0,3012,17.6,76,usa,24.0
+6,232.0,90.0,3085,17.6,76,usa,22.5
+4,85.0,52.0,2035,22.2,76,usa,29.0
+4,98.0,60.0,2164,22.1,76,usa,24.5
+4,90.0,70.0,1937,14.2,76,europe,29.0
+4,91.0,53.0,1795,17.4,76,japan,33.0
+6,225.0,100.0,3651,17.7,76,usa,20.0
+6,250.0,78.0,3574,21.0,76,usa,18.0
+6,250.0,110.0,3645,16.2,76,usa,18.5
+6,258.0,95.0,3193,17.8,76,usa,17.5
+4,97.0,71.0,1825,12.2,76,europe,29.5
+4,85.0,70.0,1990,17.0,76,japan,32.0
+4,97.0,75.0,2155,16.4,76,japan,28.0
+4,140.0,72.0,2565,13.6,76,usa,26.5
+4,130.0,102.0,3150,15.7,76,europe,20.0
+8,318.0,150.0,3940,13.2,76,usa,13.0
+4,120.0,88.0,3270,21.9,76,europe,19.0
+6,156.0,108.0,2930,15.5,76,japan,19.0
+6,168.0,120.0,3820,16.7,76,europe,16.5
+8,350.0,180.0,4380,12.1,76,usa,16.5
+8,350.0,145.0,4055,12.0,76,usa,13.0
+8,302.0,130.0,3870,15.0,76,usa,13.0
+8,318.0,150.0,3755,14.0,76,usa,13.0
+4,98.0,68.0,2045,18.5,77,japan,31.5
+4,111.0,80.0,2155,14.8,77,usa,30.0
+4,79.0,58.0,1825,18.6,77,europe,36.0
+4,122.0,96.0,2300,15.5,77,usa,25.5
+4,85.0,70.0,1945,16.8,77,japan,33.5
+8,305.0,145.0,3880,12.5,77,usa,17.5
+8,260.0,110.0,4060,19.0,77,usa,17.0
+8,318.0,145.0,4140,13.7,77,usa,15.5
+8,302.0,130.0,4295,14.9,77,usa,15.0
+6,250.0,110.0,3520,16.4,77,usa,17.5
+6,231.0,105.0,3425,16.9,77,usa,20.5
+6,225.0,100.0,3630,17.7,77,usa,19.0
+6,250.0,98.0,3525,19.0,77,usa,18.5
+8,400.0,180.0,4220,11.1,77,usa,16.0
+8,350.0,170.0,4165,11.4,77,usa,15.5
+8,400.0,190.0,4325,12.2,77,usa,15.5
+8,351.0,149.0,4335,14.5,77,usa,16.0
+4,97.0,78.0,1940,14.5,77,europe,29.0
+4,151.0,88.0,2740,16.0,77,usa,24.5
+4,97.0,75.0,2265,18.2,77,japan,26.0
+4,140.0,89.0,2755,15.8,77,usa,25.5
+4,98.0,63.0,2051,17.0,77,usa,30.5
+4,98.0,83.0,2075,15.9,77,usa,33.5
+4,97.0,67.0,1985,16.4,77,japan,30.0
+4,97.0,78.0,2190,14.1,77,europe,30.5
+6,146.0,97.0,2815,14.5,77,japan,22.0
+4,121.0,110.0,2600,12.8,77,europe,21.5
+3,80.0,110.0,2720,13.5,77,japan,21.5
+4,90.0,48.0,1985,21.5,78,europe,43.1
+4,98.0,66.0,1800,14.4,78,usa,36.1
+4,78.0,52.0,1985,19.4,78,japan,32.8
+4,85.0,70.0,2070,18.6,78,japan,39.4
+4,91.0,60.0,1800,16.4,78,japan,36.1
+8,260.0,110.0,3365,15.5,78,usa,19.9
+8,318.0,140.0,3735,13.2,78,usa,19.4
+8,302.0,139.0,3570,12.8,78,usa,20.2
+6,231.0,105.0,3535,19.2,78,usa,19.2
+6,200.0,95.0,3155,18.2,78,usa,20.5
+6,200.0,85.0,2965,15.8,78,usa,20.2
+4,140.0,88.0,2720,15.4,78,usa,25.1
+6,225.0,100.0,3430,17.2,78,usa,20.5
+6,232.0,90.0,3210,17.2,78,usa,19.4
+6,231.0,105.0,3380,15.8,78,usa,20.6
+6,200.0,85.0,3070,16.7,78,usa,20.8
+6,225.0,110.0,3620,18.7,78,usa,18.6
+6,258.0,120.0,3410,15.1,78,usa,18.1
+8,305.0,145.0,3425,13.2,78,usa,19.2
+6,231.0,165.0,3445,13.4,78,usa,17.7
+8,302.0,139.0,3205,11.2,78,usa,18.1
+8,318.0,140.0,4080,13.7,78,usa,17.5
+4,98.0,68.0,2155,16.5,78,usa,30.0
+4,134.0,95.0,2560,14.2,78,japan,27.5
+4,119.0,97.0,2300,14.7,78,japan,27.2
+4,105.0,75.0,2230,14.5,78,usa,30.9
+4,134.0,95.0,2515,14.8,78,japan,21.1
+4,156.0,105.0,2745,16.7,78,usa,23.2
+4,151.0,85.0,2855,17.6,78,usa,23.8
+4,119.0,97.0,2405,14.9,78,japan,23.9
+5,131.0,103.0,2830,15.9,78,europe,20.3
+6,163.0,125.0,3140,13.6,78,europe,17.0
+4,121.0,115.0,2795,15.7,78,europe,21.6
+6,163.0,133.0,3410,15.8,78,europe,16.2
+4,89.0,71.0,1990,14.9,78,europe,31.5
+4,98.0,68.0,2135,16.6,78,japan,29.5
+6,231.0,115.0,3245,15.4,79,usa,21.5
+6,200.0,85.0,2990,18.2,79,usa,19.8
+4,140.0,88.0,2890,17.3,79,usa,22.3
+6,232.0,90.0,3265,18.2,79,usa,20.2
+6,225.0,110.0,3360,16.6,79,usa,20.6
+8,305.0,130.0,3840,15.4,79,usa,17.0
+8,302.0,129.0,3725,13.4,79,usa,17.6
+8,351.0,138.0,3955,13.2,79,usa,16.5
+8,318.0,135.0,3830,15.2,79,usa,18.2
+8,350.0,155.0,4360,14.9,79,usa,16.9
+8,351.0,142.0,4054,14.3,79,usa,15.5
+8,267.0,125.0,3605,15.0,79,usa,19.2
+8,360.0,150.0,3940,13.0,79,usa,18.5
+4,89.0,71.0,1925,14.0,79,europe,31.9
+4,86.0,65.0,1975,15.2,79,japan,34.1
+4,98.0,80.0,1915,14.4,79,usa,35.7
+4,121.0,80.0,2670,15.0,79,usa,27.4
+5,183.0,77.0,3530,20.1,79,europe,25.4
+8,350.0,125.0,3900,17.4,79,usa,23.0
+4,141.0,71.0,3190,24.8,79,europe,27.2
+8,260.0,90.0,3420,22.2,79,usa,23.9
+4,105.0,70.0,2200,13.2,79,usa,34.2
+4,105.0,70.0,2150,14.9,79,usa,34.5
+4,85.0,65.0,2020,19.2,79,japan,31.8
+4,91.0,69.0,2130,14.7,79,europe,37.3
+4,151.0,90.0,2670,16.0,79,usa,28.4
+6,173.0,115.0,2595,11.3,79,usa,28.8
+6,173.0,115.0,2700,12.9,79,usa,26.8
+4,151.0,90.0,2556,13.2,79,usa,33.5
+4,98.0,76.0,2144,14.7,80,europe,41.5
+4,89.0,60.0,1968,18.8,80,japan,38.1
+4,98.0,70.0,2120,15.5,80,usa,32.1
+4,86.0,65.0,2019,16.4,80,japan,37.2
+4,151.0,90.0,2678,16.5,80,usa,28.0
+4,140.0,88.0,2870,18.1,80,usa,26.4
+4,151.0,90.0,3003,20.1,80,usa,24.3
+6,225.0,90.0,3381,18.7,80,usa,19.1
+4,97.0,78.0,2188,15.8,80,europe,34.3
+4,134.0,90.0,2711,15.5,80,japan,29.8
+4,120.0,75.0,2542,17.5,80,japan,31.3
+4,119.0,92.0,2434,15.0,80,japan,37.0
+4,108.0,75.0,2265,15.2,80,japan,32.2
+4,86.0,65.0,2110,17.9,80,japan,46.6
+4,156.0,105.0,2800,14.4,80,usa,27.9
+4,85.0,65.0,2110,19.2,80,japan,40.8
+4,90.0,48.0,2085,21.7,80,europe,44.3
+4,90.0,48.0,2335,23.7,80,europe,43.4
+5,121.0,67.0,2950,19.9,80,europe,36.4
+4,146.0,67.0,3250,21.8,80,europe,30.0
+4,91.0,67.0,1850,13.8,80,japan,44.6
+4,97.0,67.0,2145,18.0,80,japan,33.8
+4,89.0,62.0,1845,15.3,80,europe,29.8
+6,168.0,132.0,2910,11.4,80,japan,32.7
+3,70.0,100.0,2420,12.5,80,japan,23.7
+4,122.0,88.0,2500,15.1,80,europe,35.0
+4,107.0,72.0,2290,17.0,80,japan,32.4
+4,135.0,84.0,2490,15.7,81,usa,27.2
+4,151.0,84.0,2635,16.4,81,usa,26.6
+4,156.0,92.0,2620,14.4,81,usa,25.8
+6,173.0,110.0,2725,12.6,81,usa,23.5
+4,135.0,84.0,2385,12.9,81,usa,30.0
+4,79.0,58.0,1755,16.9,81,japan,39.1
+4,86.0,64.0,1875,16.4,81,usa,39.0
+4,81.0,60.0,1760,16.1,81,japan,35.1
+4,97.0,67.0,2065,17.8,81,japan,32.3
+4,85.0,65.0,1975,19.4,81,japan,37.0
+4,89.0,62.0,2050,17.3,81,japan,37.7
+4,91.0,68.0,1985,16.0,81,japan,34.1
+4,105.0,63.0,2215,14.9,81,usa,34.7
+4,98.0,65.0,2045,16.2,81,usa,34.4
+4,98.0,65.0,2380,20.7,81,usa,29.9
+4,105.0,74.0,2190,14.2,81,europe,33.0
+4,107.0,75.0,2210,14.4,81,japan,33.7
+4,108.0,75.0,2350,16.8,81,japan,32.4
+4,119.0,100.0,2615,14.8,81,japan,32.9
+4,120.0,74.0,2635,18.3,81,japan,31.6
+4,141.0,80.0,3230,20.4,81,europe,28.1
+6,145.0,76.0,3160,19.6,81,europe,30.7
+6,168.0,116.0,2900,12.6,81,japan,25.4
+6,146.0,120.0,2930,13.8,81,japan,24.2
+6,231.0,110.0,3415,15.8,81,usa,22.4
+8,350.0,105.0,3725,19.0,81,usa,26.6
+6,200.0,88.0,3060,17.1,81,usa,20.2
+6,225.0,85.0,3465,16.6,81,usa,17.6
+4,112.0,88.0,2605,19.6,82,usa,28.0
+4,112.0,88.0,2640,18.6,82,usa,27.0
+4,112.0,88.0,2395,18.0,82,usa,34.0
+4,112.0,85.0,2575,16.2,82,usa,31.0
+4,135.0,84.0,2525,16.0,82,usa,29.0
+4,151.0,90.0,2735,18.0,82,usa,27.0
+4,140.0,92.0,2865,16.4,82,usa,24.0
+4,105.0,74.0,1980,15.3,82,europe,36.0
+4,91.0,68.0,2025,18.2,82,japan,37.0
+4,91.0,68.0,1970,17.6,82,japan,31.0
+4,105.0,63.0,2125,14.7,82,usa,38.0
+4,98.0,70.0,2125,17.3,82,usa,36.0
+4,120.0,88.0,2160,14.5,82,japan,36.0
+4,107.0,75.0,2205,14.5,82,japan,36.0
+4,108.0,70.0,2245,16.9,82,japan,34.0
+4,91.0,67.0,1965,15.0,82,japan,38.0
+4,91.0,67.0,1965,15.7,82,japan,32.0
+4,91.0,67.0,1995,16.2,82,japan,38.0
+6,181.0,110.0,2945,16.4,82,usa,25.0
+6,262.0,85.0,3015,17.0,82,usa,38.0
+4,156.0,92.0,2585,14.5,82,usa,26.0
+6,232.0,112.0,2835,14.7,82,usa,22.0
+4,144.0,96.0,2665,13.9,82,japan,32.0
+4,135.0,84.0,2370,13.0,82,usa,36.0
+4,151.0,90.0,2950,17.3,82,usa,27.0
+4,140.0,86.0,2790,15.6,82,usa,27.0
+4,97.0,52.0,2130,24.6,82,europe,44.0
+4,135.0,84.0,2295,11.6,82,usa,32.0
+4,120.0,79.0,2625,18.6,82,usa,28.0
+4,119.0,82.0,2720,19.4,82,usa,31.0</script>
+<script>
+/* ===== 2차 과제(인공신경망 사이트)에서 가져온 공통 코드: 표 읽기 · MLP · 다중 선형회귀 · 그래프 =====
+   ===== 표 데이터 읽기: 엑셀(.xlsx) · CSV · 붙여넣기 (외부 라이브러리 없음) ===== */
+
+/* 숫자로 읽을 수 있으면 숫자, 아니면 NaN.  "1,234" 같은 천 단위 쉼표도 허용 */
+function toNum(v) {
+  if (typeof v === "number") return v;
+  const s = String(v).trim();
+  if (/^[-+]?(\d{1,3}(,\d{3})+|\d*)(\.\d+)?([eE][-+]?\d+)?$/.test(s) && /\d/.test(s)) return Number(s.replace(/,/g, ""));
+  return NaN;
+}
+const isMissing = v => { const s = String(v ?? "").trim().toLowerCase(); return s === "" || s === "?" || s === "na" || s === "nan" || s === "-" || s === "#n/a"; };
+
+/* 2차원 배열 → 표.  첫 번째로 비어 있지 않은 줄을 열 이름으로 쓰고, 빈 줄·빈 열은 지움 */
+function tableFromRows(rows) {
+  rows = rows.map(r => r.map(v => v == null ? "" : (typeof v === "number" ? v : String(v).trim())))
+             .filter(r => r.some(v => v !== ""));
+  if (rows.length < 3) return { error: "열 이름 1줄과 데이터 2줄 이상이 필요합니다." };
+  const width = Math.max(...rows.map(r => r.length));
+  rows = rows.map(r => { const c = r.slice(); while (c.length < width) c.push(""); return c; });
+  const keep = [...Array(width).keys()].filter(j => rows.some(r => r[j] !== ""));
+  rows = rows.map(r => keep.map(j => r[j]));
+  const used = {};
+  const header = rows[0].map((h, j) => {
+    let name = String(h).trim() || `열 ${j + 1}`;
+    if (used[name]) name += ` (${++used[name]})`; else used[name] = 1;
+    return name;
+  });
+  const body = rows.slice(1);
+  const cols = header.map((name, j) => {
+    const vals = body.map(r => r[j]).filter(v => !isMissing(v));
+    const numeric = vals.length > 0 && vals.every(v => isFinite(toNum(v)));
+    const cats = numeric ? null : [...new Set(vals.map(String))].sort();
+    return { name, numeric, cats, filled: vals.length };
+  });
+  return { header, rows: body, cols, bad: 0, missing: isMissing };
+}
+
+/* CSV / TSV 글자 → 2차원 배열 (따옴표 안의 쉼표·줄바꿈 처리) */
+function parseDelimited(text) {
+  text = text.replace(/^﻿/, "");
+  const first = text.split(/\r?\n/, 1)[0];
+  const sep = first.includes("\t") ? "\t" : (first.includes(";") && !first.includes(",") ? ";" : ",");
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === "") q = true;
+    else if (ch === sep) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+/* 파일 글자 인코딩: UTF-8이 아니면 한글 엑셀이 저장하는 CP949(EUC-KR)로 읽음 */
+function decodeText(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder("euc-kr").decode(buf); }
+}
+
+/* ---------- .xlsx 읽기: xlsx 파일은 XML 파일들을 묶은 zip ---------- */
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--)
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("zip");
+  let p = dv.getUint32(eocd + 16, true);
+  const count = dv.getUint16(eocd + 10, true);
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+    files[name] = { method, data: u8.subarray(start, start + csize) };
+    p += 46 + nlen + elen + clen;
+  }
+  return async name => {
+    const f = files[name]; if (!f) return null;
+    if (f.method === 0) return new TextDecoder().decode(f.data);
+    const stream = new Blob([f.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  };
+}
+const xmlDoc = s => new DOMParser().parseFromString(s, "application/xml");
+const colIndex = ref => { let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+
+async function readXlsx(buf) {
+  const get = await unzip(buf);
+  const wb = await get("xl/workbook.xml");
+  if (!wb) throw new Error("xlsx");
+  const rels = xmlDoc(await get("xl/_rels/workbook.xml.rels") || "<r/>");
+  const target = {};
+  for (const r of rels.getElementsByTagName("Relationship")) target[r.getAttribute("Id")] = r.getAttribute("Target");
+  const ssXml = await get("xl/sharedStrings.xml");
+  const shared = ssXml ? [...xmlDoc(ssXml).getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join("")) : [];
+  const sheets = [];
+  for (const s of xmlDoc(wb).getElementsByTagName("sheet")) {
+    const id = s.getAttribute("r:id") || s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    let path = target[id] || "";
+    path = path.startsWith("/") ? path.slice(1) : "xl/" + path.replace(/^\.\//, "");
+    const xml = await get(path); if (!xml) continue;
+    const rows = [];
+    for (const r of xmlDoc(xml).getElementsByTagName("row")) {
+      const ri = Number(r.getAttribute("r") || rows.length + 1) - 1, row = [];
+      let auto = 0;
+      for (const c of r.getElementsByTagName("c")) {
+        const ref = c.getAttribute("r"), j = ref ? colIndex(ref) : auto; auto = j + 1;
+        const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0]?.textContent;
+        let val = "";
+        if (t === "s") val = shared[Number(v)] ?? "";
+        else if (t === "inlineStr") val = [...c.getElementsByTagName("t")].map(x => x.textContent).join("");
+        else if (t === "str") val = v ?? "";
+        else if (t === "b") val = v === "1" ? 1 : 0;
+        else if (t === "e") val = "";
+        else if (v != null && v !== "") val = Number(v);
+        row[j] = val;
+      }
+      rows[ri] = Array.from(row, v => v ?? "");
+    }
+    sheets.push({ name: s.getAttribute("name"), rows: Array.from(rows, r => r || []) });
+  }
+  if (!sheets.length) throw new Error("xlsx");
+  return sheets;
+}
+
+/* 파일 하나를 읽어 시트 목록으로 돌려줌 */
+async function readFileAsSheets(file) {
+  const name = file.name.toLowerCase(), buf = await file.arrayBuffer();
+  const head = new Uint8Array(buf.slice(0, 4));
+  if (head[0] === 0x50 && head[1] === 0x4b) {                     /* "PK" = zip → xlsx */
+    try { return await readXlsx(buf); }
+    catch (e) { throw new Error("엑셀 파일을 읽지 못했습니다. 엑셀에서 열어 .xlsx로 다시 저장한 뒤 올려 주세요."); }
+  }
+  if (head[0] === 0xd0 && head[1] === 0xcf || name.endsWith(".xls"))
+    throw new Error("예전 엑셀 형식(.xls)은 읽을 수 없습니다. 엑셀에서 '다른 이름으로 저장' → 'Excel 통합 문서(.xlsx)'로 저장해 주세요.");
+  return [{ name: file.name, rows: parseDelimited(decodeText(buf)) }];
+}
+
+/* ===== 인공신경망 핵심 코드 (Python ann_predict.py 와 같은 알고리즘) ===== */
+
+/* 시드 고정 난수: 실행할 때마다 같은 결과가 나오게 함 */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function gaussFrom(rand) {            /* 표준정규분포 난수 (Box-Muller) */
+  return () => {
+    let u = 0; while (u === 0) u = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
+  };
+}
+function shuffled(n, rand) {
+  const idx = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  return idx;
+}
+
+/* ---------- 표 → 입력 행렬 X, 출력 y ----------
+   use: 입력으로 쓸 열 이름 목록. 글자 열은 원-핫 인코딩, 종류가 너무 많은 글자 열(이름 등)은 쓸 수 없음 */
+const MAX_CATS = 20;
+function usableAsInput(c) { return c.numeric || (c.cats && c.cats.length >= 2 && c.cats.length <= MAX_CATS); }
+function buildDesign(table, target, use) {
+  const ti = table.header.indexOf(target);
+  if (ti < 0 || !table.cols[ti].numeric) return { error: "예측할 열은 숫자 열이어야 합니다." };
+  const spec = [];
+  table.cols.forEach((c, j) => {
+    if (j === ti || (use && !use.includes(c.name)) || !usableAsInput(c)) return;
+    spec.push(c.numeric ? { name: c.name, j, type: "num" } : { name: c.name, j, type: "cat", cats: c.cats });
+  });
+  if (!spec.length) return { error: "입력으로 쓸 열을 하나 이상 골라 주세요." };
+  const X = [], y = [];
+  let dropped = 0;
+  for (const r of table.rows) {
+    if (table.missing(r[ti]) || spec.some(s => table.missing(r[s.j]))) { dropped++; continue; }
+    X.push(encode(spec, spec.map(s => r[s.j])));
+    y.push(toNum(r[ti]));
+  }
+  spec.forEach(s => {                       /* 예측 입력창 기본값: 숫자는 중앙값, 글자는 최빈값 */
+    const v = table.rows.map(r => r[s.j]).filter(v => !table.missing(v));
+    if (s.type === "num") { const a = v.map(toNum).sort((p, q) => p - q); s.def = a[Math.floor(a.length / 2)]; s.min = a[0]; s.max = a[a.length - 1]; }
+    else { const cnt = {}; v.forEach(x => cnt[x] = (cnt[x] || 0) + 1); s.def = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0]; }
+  });
+  return { X, y, spec, dropped, nIn: X[0] ? X[0].length : 0 };
+}
+function encode(spec, values) {
+  const out = [];
+  spec.forEach((s, k) => {
+    if (s.type === "num") out.push(toNum(values[k]));
+    else s.cats.forEach(c => out.push(String(values[k]) === c ? 1 : 0));   /* 원-핫 */
+  });
+  return out;
+}
+
+/* ---------- 표준화 ---------- */
+function fitScaler(X) {
+  const d = X[0].length, n = X.length;
+  const mu = new Array(d).fill(0), sd = new Array(d).fill(0);
+  X.forEach(r => r.forEach((v, j) => mu[j] += v / n));
+  X.forEach(r => r.forEach((v, j) => sd[j] += (v - mu[j]) ** 2 / n));
+  return { mu, sd: sd.map(s => Math.sqrt(s) || 1) };
+}
+const scale = (X, s) => X.map(r => r.map((v, j) => (v - s.mu[j]) / s.sd[j]));
+
+/* ---------- 다층 퍼셉트론 ---------- */
+class MLP {
+  constructor(sizes, gauss) {
+    this.sizes = sizes;
+    /* He 초기화: 분산 2/n_in */
+    this.W = sizes.slice(1).map((b, l) => {
+      const a = sizes[l], s = Math.sqrt(2 / a);
+      return Array.from({ length: a }, () => Array.from({ length: b }, () => gauss() * s));
+    });
+    this.b = sizes.slice(1).map(b => new Array(b).fill(0));
+  }
+  /* 순전파: Z = A·W + b,  A = ReLU(Z)  (마지막 층은 항등 함수) */
+  forward(X) {
+    const L = this.W.length;
+    this.A = [X]; this.Z = [];
+    for (let l = 0; l < L; l++) {
+      const W = this.W[l], b = this.b[l], prev = this.A[l], nOut = b.length;
+      const Z = prev.map(row => {
+        const z = b.slice();
+        for (let i = 0; i < row.length; i++) { const x = row[i]; if (x === 0) continue; const Wi = W[i]; for (let k = 0; k < nOut; k++) z[k] += x * Wi[k]; }
+        return z;
+      });
+      this.Z.push(Z);
+      this.A.push(l === L - 1 ? Z : Z.map(z => z.map(v => v > 0 ? v : 0)));
+    }
+    return this.A[L];
+  }
+  /* 역전파 + 경사하강법 */
+  backward(y, lr, l2) {
+    const L = this.W.length, m = y.length;
+    let delta = this.A[L].map((p, i) => [2 * (p[0] - y[i]) / m]);       /* δ = 2(ŷ−y)/m */
+    for (let l = L - 1; l >= 0; l--) {
+      const W = this.W[l], A = this.A[l], nIn = W.length, nOut = this.b[l].length;
+      const dW = Array.from({ length: nIn }, (_, i) => W[i].map(w => l2 * w));   /* λW */
+      const db = new Array(nOut).fill(0);
+      for (let r = 0; r < m; r++) {
+        const a = A[r], d = delta[r];
+        for (let k = 0; k < nOut; k++) db[k] += d[k];
+        for (let i = 0; i < nIn; i++) { const ai = a[i]; if (ai === 0) continue; for (let k = 0; k < nOut; k++) dW[i][k] += ai * d[k]; }   /* Aᵀ·δ */
+      }
+      if (l > 0) {                                            /* δ_prev = (δ·Wᵀ) ⊙ ReLU'(Z_prev) */
+        const Zp = this.Z[l - 1];
+        delta = delta.map((d, r) => W.map((Wi, i) => {
+          if (Zp[r][i] <= 0) return 0;
+          let s = 0; for (let k = 0; k < nOut; k++) s += d[k] * Wi[k]; return s;
+        }));
+      }
+      for (let i = 0; i < nIn; i++) for (let k = 0; k < nOut; k++) W[i][k] -= lr * dW[i][k];
+      for (let k = 0; k < nOut; k++) this.b[l][k] -= lr * db[k];
+    }
+  }
+  predict(X) { return this.forward(X).map(p => p[0]); }
+  get() { return { W: this.W.map(M => M.map(r => r.slice())), b: this.b.map(v => v.slice()) }; }
+  set(p) { this.W = p.W; this.b = p.b; }
+}
+
+/* ---------- 비교용 다중 선형회귀 (정규방정식, 아주 작은 릿지로 원-핫 중복 처리) ---------- */
+function linearFit(X, y) {
+  const n = X.length, d = X[0].length + 1;
+  const Xa = X.map(r => [1, ...r]);
+  const A = Array.from({ length: d }, () => new Array(d).fill(0)), v = new Array(d).fill(0);
+  for (let r = 0; r < n; r++) for (let i = 0; i < d; i++) { v[i] += Xa[r][i] * y[r]; for (let j = 0; j < d; j++) A[i][j] += Xa[r][i] * Xa[r][j]; }
+  for (let i = 1; i < d; i++) A[i][i] += 1e-6 * n;
+  for (let c = 0; c < d; c++) {                    /* 가우스 소거법 */
+    let p = c; for (let r = c + 1; r < d; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [v[c], v[p]] = [v[p], v[c]];
+    for (let r = 0; r < d; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j < d; j++) A[r][j] -= f * A[c][j]; v[r] -= f * v[c]; }
+  }
+  const w = v.map((s, i) => s / A[i][i]);
+  return x => w[0] + x.reduce((s, xi, i) => s + xi * w[i + 1], 0);
+}
+
+/* ---------- 평가 지표 ---------- */
+const meanOf = a => a.reduce((s, v) => s + v, 0) / a.length;
+function metrics(t, p) {
+  const m = meanOf(t);
+  const ssRes = t.reduce((s, v, i) => s + (v - p[i]) ** 2, 0), ssTot = t.reduce((s, v) => s + (v - m) ** 2, 0);
+  return { r2: 1 - ssRes / ssTot, rmse: Math.sqrt(ssRes / t.length), mae: meanOf(t.map((v, i) => Math.abs(v - p[i]))) };
+}
+
+/* ---------- 학습 준비: 분할 → 표준화 → 모델 생성 ---------- */
+function prepare(design, cfg) {
+  const rand = mulberry32(cfg.seed), gauss = gaussFrom(rand);
+  const n = design.X.length, idx = shuffled(n, rand);
+  const nTest = Math.floor(n * cfg.testRatio);
+  const rest = idx.slice(nTest), nVal = Math.max(1, Math.floor(rest.length * 0.15));
+  const te = idx.slice(0, nTest), va = rest.slice(0, nVal), tr = rest.slice(nVal);
+  const pick = (ids, A) => ids.map(i => A[i]);
+  const xs = fitScaler(pick(tr, design.X));
+  const yTr = pick(tr, design.y), yMu = meanOf(yTr), ySd = Math.sqrt(meanOf(yTr.map(v => (v - yMu) ** 2))) || 1;
+  const ny = v => (v - yMu) / ySd;
+  const S = {
+    cfg, rand, xs, yMu, ySd,
+    Xtr: scale(pick(tr, design.X), xs), ytr: yTr.map(ny),
+    Xva: scale(pick(va, design.X), xs), yva: pick(va, design.y).map(ny),
+    Xte: scale(pick(te, design.X), xs), yte: pick(te, design.y),
+    model: new MLP([design.nIn, ...cfg.hidden, 1], gauss),
+    epoch: 0, best: Infinity, bestEpoch: 0, bestP: null, wait: 0, hTr: [], hVa: [], done: false
+  };
+  return S;
+}
+const mseOf = (p, t) => meanOf(p.map((v, i) => (v - t[i]) ** 2));
+
+/* 한 epoch 학습: 미니배치마다 순전파 → 역전파 */
+function runEpoch(S) {
+  const { model, cfg } = S;
+  const perm = shuffled(S.Xtr.length, S.rand);
+  for (let s = 0; s < perm.length; s += cfg.batch) {
+    const b = perm.slice(s, s + cfg.batch);
+    model.forward(b.map(i => S.Xtr[i]));
+    model.backward(b.map(i => S.ytr[i]), cfg.lr, cfg.l2);
+  }
+  S.epoch++;
+  const lTr = mseOf(model.predict(S.Xtr), S.ytr), lVa = mseOf(model.predict(S.Xva), S.yva);
+  S.hTr.push(lTr); S.hVa.push(lVa);
+  if (!isFinite(lTr)) { S.done = true; S.diverged = true; return; }
+  if (lVa < S.best) { S.best = lVa; S.bestEpoch = S.epoch; S.bestP = model.get(); S.wait = 0; }   /* 최고 기록 저장 */
+  else if (++S.wait >= cfg.patience) { S.done = true; S.stoppedEarly = true; }                     /* 조기 종료 */
+  if (S.epoch >= cfg.epochs) S.done = true;
+}
+
+/* 학습이 끝난 뒤: 최적 가중치로 되돌리고 테스트 평가 */
+function finish(S) {
+  if (S.bestP) S.model.set(S.bestP);
+  const back = v => v * S.ySd + S.yMu;
+  const lin = linearFit(S.Xtr, S.ytr);
+  const evalX = S.Xte.length ? S.Xte : S.Xva, evalY = S.Xte.length ? S.yte : S.yva.map(back);
+  const annP = S.model.predict(evalX).map(back), linP = evalX.map(x => back(lin(x)));
+  S.result = { ann: metrics(evalY, annP), lin: metrics(evalY, linP), truth: evalY, annP, linP, onTest: S.Xte.length > 0 };
+  S.predictOne = raw => {
+    const x = raw.map((v, j) => (v - S.xs.mu[j]) / S.xs.sd[j]);
+    return { ann: back(S.model.predict([x])[0]), lin: back(lin(x)) };
+  };
+  return S.result;
+}
+
+
+/* ===== 간단한 캔버스 그래프 (외부 라이브러리 없이 직접 그림) ===== */
+function niceTicks(lo, hi, count) {
+  if (hi === lo) { hi = lo + 1; }
+  const raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function logTicks(lo, hi) {
+  const out = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
+    [1, 2, 5].forEach(m => { const v = m * Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); });
+  return out;
+}
+const tickText = v => Math.abs(v) >= 1000 ? v.toLocaleString() : (Math.abs(v) < 0.01 && v !== 0 ? v.toExponential(0) : String(+v.toPrecision(3)));
+
+function plot(canvas, opt) {
+  const box = canvas.parentElement, dpr = window.devicePixelRatio || 1;
+  const W = box.clientWidth, H = box.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const C = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const font = C("--font-body"), muted = C("--muted"), line = C("--line");
+  const pts = opt.series.flatMap(s => s.data).filter(p => isFinite(p.x) && isFinite(p.y) && (!opt.logY || p.y > 0));
+  if (!pts.length) return;
+
+  let x0 = opt.xMin ?? Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x));
+  let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y));
+  if (opt.square) { x0 = y0 = Math.min(x0, y0); x1 = y1 = Math.max(x1, y1); }
+  if (x1 === x0) x1 = x0 + 1;
+  let xt = niceTicks(x0, x1, Math.max(3, Math.floor(W / 90)));
+  let yt;
+  if (opt.logY) { y0 = y0 / 1.15; y1 = y1 * 1.15; yt = logTicks(y0, y1); if (yt.length < 2) yt = [y0, y1]; }
+  else { yt = niceTicks(y0, y1, 5); y0 = Math.min(y0, yt[0]); y1 = Math.max(y1, yt[yt.length - 1]); }
+  if (!opt.xMin) { x0 = Math.min(x0, xt[0]); x1 = Math.max(x1, xt[xt.length - 1]); }
+  if (opt.square) {                     /* 실제-예측 그래프: x, y 축 범위를 같게 */
+    const t = niceTicks(Math.min(x0, y0), Math.max(x1, y1), Math.max(3, Math.floor(W / 90)));
+    const pad = (Math.max(x1, y1) - Math.min(x0, y0)) * 0.03;
+    x0 = y0 = Math.min(x0 - pad, y0 - pad, t[0]); x1 = y1 = Math.max(x1 + pad, y1 + pad, t[t.length - 1]);
+    xt = t; yt = niceTicks(y0, y1, 5);
+  }
+
+  g.font = `11px ${font}`;
+  const yLabW = Math.max(...yt.map(v => g.measureText(tickText(v)).width));
+  const L = 20 + yLabW + 8, R = 12, T = 10, legendH = 22, B = 40 + legendH;
+  const px = x => L + (x - x0) / (x1 - x0) * (W - L - R);
+  const py = opt.logY ? y => T + (Math.log(y1) - Math.log(y)) / (Math.log(y1) - Math.log(y0)) * (H - T - B)
+                      : y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+
+  /* 격자와 눈금 */
+  g.strokeStyle = line; g.fillStyle = muted; g.lineWidth = 1;
+  g.textAlign = "right"; g.textBaseline = "middle";
+  yt.forEach(v => { const y = Math.round(py(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(tickText(v), L - 6, y); });
+  g.textAlign = "center"; g.textBaseline = "top";
+  xt.forEach(v => { if (v < x0 || v > x1) return; const x = Math.round(px(v)) + 0.5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.fillText(tickText(v), x, H - B + 5); });
+  g.fillText(opt.xLabel, (L + W - R) / 2, H - B + 20);
+  g.save(); g.translate(11, (T + H - B) / 2); g.rotate(-Math.PI / 2); g.textBaseline = "middle"; g.fillText(opt.yLabel, 0, 0); g.restore();
+
+  /* 데이터 */
+  g.save(); g.beginPath(); g.rect(L, T, W - L - R, H - T - B); g.clip();
+  opt.series.forEach(s => {
+    const c = C(s.color), d = s.data.filter(p => isFinite(p.y) && (!opt.logY || p.y > 0));
+    g.strokeStyle = c; g.fillStyle = c;
+    if (s.type === "line" || s.type === "dash") {
+      g.lineWidth = s.type === "dash" ? 1.2 : 2; g.setLineDash(s.type === "dash" ? [6, 4] : []);
+      g.beginPath(); d.forEach((p, i) => i ? g.lineTo(px(p.x), py(p.y)) : g.moveTo(px(p.x), py(p.y))); g.stroke(); g.setLineDash([]);
+    } else if (s.type === "cross") {
+      g.lineWidth = 1.3; d.forEach(p => { const x = px(p.x), y = py(p.y); g.beginPath(); g.moveTo(x - 3, y - 3); g.lineTo(x + 3, y + 3); g.moveTo(x + 3, y - 3); g.lineTo(x - 3, y + 3); g.stroke(); });
+    } else {
+      g.globalAlpha = 0.75; d.forEach(p => { g.beginPath(); g.arc(px(p.x), py(p.y), 3.2, 0, 2 * Math.PI); g.fill(); }); g.globalAlpha = 1;
+    }
+  });
+  g.restore();
+
+  /* 범례 */
+  g.font = `12px ${font}`; g.textBaseline = "middle"; g.textAlign = "left";
+  const items = opt.series.map(s => ({ s, w: 22 + g.measureText(s.label).width + 16 }));
+  let lx = Math.max(L, (W - items.reduce((a, i) => a + i.w, 0)) / 2), ly = H - legendH / 2 - 2;
+  items.forEach(({ s, w }) => {
+    const c = C(s.color); g.strokeStyle = c; g.fillStyle = c;
+    if (s.type === "line" || s.type === "dash") { g.lineWidth = 2; g.setLineDash(s.type === "dash" ? [4, 3] : []); g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + 16, ly); g.stroke(); g.setLineDash([]); }
+    else if (s.type === "cross") { g.lineWidth = 1.3; g.beginPath(); g.moveTo(lx + 5, ly - 3); g.lineTo(lx + 11, ly + 3); g.moveTo(lx + 11, ly - 3); g.lineTo(lx + 5, ly + 3); g.stroke(); }
+    else { g.beginPath(); g.arc(lx + 8, ly, 3.5, 0, 2 * Math.PI); g.fill(); }
+    g.fillStyle = muted; g.fillText(s.label, lx + 22, ly); lx += w;
+  });
+}
+
+</script>
+<script>
+/* =====================================================================
+   LLM 기반 자동 데이터분석 — 대화 → LLM이 도구(JSON) 결정 → 프로그램 실행 → LLM 설명
+   위쪽 <script>의 함수(표 읽기, MLP, linearFit, plot 등)는 2차 과제(인공신경망) 사이트 코드,
+   아래 trainLinear / trainPoly 는 1차 과제(회귀) 사이트 코드를 그대로 가져온 것이다.
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fx = (v, d = 3) => Number.isFinite(v) ? String(+v.toFixed(d)) : "-";
+
+/* 예제 데이터(Auto MPG) 열의 한글 이름과 사용자가 부를 만한 다른 이름 */
+const NAMES = { cylinders: "실린더 수", displacement: "배기량", horsepower: "마력", weight: "무게",
+  acceleration: "가속 시간", model_year: "연식", origin: "제조 지역", mpg: "연비" };
+const ALIASES = { cylinders: ["실린더", "기통"], displacement: ["배기량"], horsepower: ["마력", "hp"],
+  weight: ["무게", "중량", "차량 무게"], acceleration: ["가속"], model_year: ["연식", "년식", "연도", "모델 연도"],
+  origin: ["제조 지역", "지역", "제조국", "원산지", "생산지"], mpg: ["연비"] };
+const CAT_ALIASES = { "미국": "usa", "미국산": "usa", "일본": "japan", "일본산": "japan", "유럽": "europe", "유럽산": "europe" };
+const label = n => NAMES[n] ? `${NAMES[n]}(${n})` : n;
+/* 한국어 조사: 받침 유무에 따라 이/가, 을/를, 은/는, 와/과, 으로/로 */
+function josa(w, pair) {
+  w = String(w); const c = w.charCodeAt(w.length - 1);
+  const [withB, noB] = { "이/가": ["이", "가"], "을/를": ["을", "를"], "은/는": ["은", "는"], "와/과": ["과", "와"], "으로/로": ["으로", "로"] }[pair];
+  if (c < 0xac00 || c > 0xd7a3) return w + (/[0-9]$/.test(w) ? withB : noB);
+  const b = (c - 0xac00) % 28;
+  if (pair === "으로/로" && b === 8) return w + noB;        /* ㄹ 받침은 '로' */
+  return w + (b ? withB : noB);
+}
+const kn = n => NAMES[n] || n;
+
+const state = { table: null, name: "", model: null, history: [], busy: false };
+
+/* ===================== 1차 과제: 경사하강법 회귀 (regression-practice) ===================== */
+function trainLinear(x, y, lr, epochs) {
+  let w = 0, b = 0; const n = x.length, loss = [];
+  for (let e = 0; e < epochs; e++) {
+    let dw = 0, db = 0, l = 0;
+    for (let i = 0; i < n; i++) { const err = w * x[i] + b - y[i]; dw += err * x[i]; db += err; l += err * err; }
+    w -= lr * (2 / n) * dw; b -= lr * (2 / n) * db; loss.push(l / n);
+  }
+  return { w, b, loss, predict: v => w * v + b };
+}
+function trainPoly(x, y, lr, epochs) {
+  let w2 = 0, w1 = 0, b = 0; const n = x.length, loss = [];
+  for (let e = 0; e < epochs; e++) {
+    let d2 = 0, d1 = 0, db = 0, l = 0;
+    for (let i = 0; i < n; i++) {
+      const err = w2 * x[i] ** 2 + w1 * x[i] + b - y[i];
+      d2 += err * x[i] ** 2; d1 += err * x[i]; db += err; l += err * err;
+    }
+    w2 -= lr * (2 / n) * d2; w1 -= lr * (2 / n) * d1; b -= lr * (2 / n) * db; loss.push(l / n);
+  }
+  return { w2, w1, b, loss, predict: v => w2 * v * v + w1 * v + b };
+}
+const sgn = (c, s) => (c < 0 ? " − " : " + ") + fx(Math.abs(c), 4) + s;
+function linCoef(m, mu, sd) { return { a1: m.w / sd, a0: m.b - m.w * mu / sd }; }
+function polyCoef(m, mu, sd) {
+  return { a2: m.w2 / sd ** 2, a1: -2 * m.w2 * mu / sd ** 2 + m.w1 / sd, a0: m.w2 * mu ** 2 / sd ** 2 - m.w1 * mu / sd + m.b };
+}
+const linEq = c => "y = " + fx(c.a1, 4) + "x" + sgn(c.a0, "");
+const polyEq = c => "y = " + fx(c.a2, 6) + "x²" + sgn(c.a1, "x") + sgn(c.a0, "");
+function pearson(a, b) {
+  const ma = meanOf(a), mb = meanOf(b);
+  let s = 0, sa = 0, sb = 0;
+  for (let i = 0; i < a.length; i++) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; }
+  return s / Math.sqrt(sa * sb);
+}
+
+/* ===================== 데이터 ===================== */
+function setTable(rows, name) {
+  const t = tableFromRows(rows);
+  if (t.error) throw new Error(t.error);
+  if (!t.cols.some(c => c.numeric)) throw new Error("숫자로 된 열이 없습니다.");
+  state.table = t; state.name = name; state.model = null;
+  renderData();
+  return t;
+}
+function loadExampleData() { return setTable(parseDelimited($("exampleData").textContent.trim()), "자동차 연비 (Auto MPG)"); }
+function renderData() {
+  const t = state.table;
+  $("dataInfo").textContent = t ? `${state.name} · ${t.rows.length}행 ${t.header.length}열` : "없음";
+  $("colList").innerHTML = t ? t.cols.map(c => `<span class="${c.numeric ? "" : "cat"}" title="${c.numeric ? "숫자 열" : "글자 열"}">${esc(NAMES[c.name] ? `${NAMES[c.name]} ${c.name}` : c.name)}</span>`).join("") : "";
+}
+const H = () => state.table ? state.table.header : [];
+const colOf = name => state.table.cols[state.table.header.indexOf(name)];
+const isNumCol = name => !!(state.table && colOf(name) && colOf(name).numeric);
+function guessTarget() {
+  if (H().includes("mpg")) return "mpg";
+  const nums = state.table.cols.filter(c => c.numeric);
+  return nums[nums.length - 1].name;
+}
+function pairs(xName, yName) {
+  const t = state.table, xi = t.header.indexOf(xName), yi = t.header.indexOf(yName), xs = [], ys = [];
+  t.rows.forEach(r => { if (!t.missing(r[xi]) && !t.missing(r[yi])) { xs.push(toNum(r[xi])); ys.push(toNum(r[yi])); } });
+  return { xs, ys };
+}
+
+/* 사용자·LLM이 말한 열 이름 → 실제 열 이름 */
+const norm = s => String(s).toLowerCase().replace(/[\s_()\-]/g, "");
+function resolveCol(q) {
+  if (!state.table || q == null) return null;
+  const s = norm(q); if (!s) return null;
+  const hs = H();
+  let hit = hs.find(h => norm(h) === s); if (hit) return hit;
+  hit = hs.find(h => [NAMES[h], ...(ALIASES[h] || [])].filter(Boolean).some(a => norm(a) === s)); if (hit) return hit;
+  hit = hs.find(h => (ALIASES[h] || []).some(a => s.includes(norm(a)))); if (hit) return hit;
+  hit = hs.find(h => norm(h).length > 1 && (s.includes(norm(h)) || norm(h).includes(s))); return hit || null;
+}
+/* 문장에 나온 열 이름을 나온 순서대로 */
+function mentions(text) {
+  const t = text.toLowerCase(), out = [];
+  for (const h of H()) {
+    let best = -1;
+    for (const k of [h, ...(ALIASES[h] || [])]) {
+      const kk = k.toLowerCase();
+      let i;
+      if (/^[a-z0-9_ ]+$/.test(kk)) { const m = new RegExp(`(^|[^a-z0-9_])${kk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9_])`).exec(t); i = m ? m.index + m[1].length : -1; }
+      else i = t.indexOf(kk);
+      if (i >= 0 && (best < 0 || i < best)) best = i;
+    }
+    if (best >= 0) out.push({ col: h, pos: best });
+  }
+  return out.sort((a, b) => a.pos - b.pos);
+}
+
+/* ===================== 대화창 출력 ===================== */
+const log = $("log");
+const charts = [];
+function scrollDown() { log.scrollTop = log.scrollHeight; }
+function addUser(text) { const d = document.createElement("div"); d.className = "m user"; d.textContent = text; log.appendChild(d); scrollDown(); }
+function addBot(who) {
+  const d = document.createElement("div"); d.className = "m bot";
+  d.innerHTML = `<div class="who"><b>도우미</b><span>${esc(who)}</span></div>`;
+  log.appendChild(d); scrollDown();
+  return d;
+}
+function addText(bot, text, cls = "") { const p = document.createElement("div"); p.className = "text " + cls; p.textContent = text; bot.appendChild(p); scrollDown(); return p; }
+function makeCard(bot, title, tool) {
+  const c = document.createElement("div"); c.className = "card";
+  c.innerHTML = `<h3>${esc(title)}${tool ? ` <code>${esc(tool)}</code>` : ""}</h3>`;
+  bot.appendChild(c); scrollDown();
+  return c;
+}
+function addHTML(card, html) { const d = document.createElement("div"); d.innerHTML = html; card.appendChild(d); scrollDown(); return d; }
+function addChart(parent, opts) {
+  const box = document.createElement("div"); box.className = "chart-box";
+  const cv = document.createElement("canvas"); box.appendChild(cv); parent.appendChild(box);
+  const item = { cv, opts };
+  charts.push(item);
+  requestAnimationFrame(() => plot(cv, item.opts));
+  scrollDown();
+  return item;
+}
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => charts.forEach(c => c.cv.isConnected && plot(c.cv, c.opts)), 120); });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ===================== 도구 (LLM이 고르는 프로그램) ===================== */
+const TOOLS = {
+  load_example: { needsData: false, run: toolLoadExample },
+  data_summary: { needsData: true, run: toolSummary },
+  correlation: { needsData: true, run: toolCorrelation },
+  scatter: { needsData: true, run: toolScatter },
+  regression: { needsData: true, run: toolRegression },
+  train_ann: { needsData: true, run: toolTrainAnn },
+  predict: { needsData: true, run: toolPredict },
+  chat: { needsData: false, run: null }
+};
+const TOOL_ALIASES = {
+  load: "load_example", load_data: "load_example", example: "load_example",
+  summary: "data_summary", describe: "data_summary", info: "data_summary", data_info: "data_summary",
+  corr: "correlation", correlations: "correlation",
+  plot: "scatter", scatter_plot: "scatter", graph: "scatter",
+  linear_regression: ["regression", { model: "linear" }], polynomial_regression: ["regression", { model: "polynomial" }],
+  nonlinear_regression: ["regression", { model: "polynomial" }], compare_regression: ["regression", { model: "both" }],
+  ann: "train_ann", neural_network: "train_ann", mlp: "train_ann", train_neural_network: "train_ann", train_model: "train_ann",
+  prediction: "predict", none: "chat", answer: "chat", reply: "chat", respond: "chat"
+};
+
+class ToolError extends Error {}
+function needCol(q, what, numeric = true) {
+  const c = resolveCol(q);
+  if (!c) throw new ToolError(`'${q}' 열을 찾지 못했습니다. ${what}로 쓸 수 있는 열: ${H().filter(h => !numeric || isNumCol(h)).join(", ")}`);
+  if (numeric && !isNumCol(c)) throw new ToolError(`'${c}' 열은 숫자가 아니어서 ${what}로 쓸 수 없습니다.`);
+  return c;
+}
+
+async function toolLoadExample(args, bot) {
+  const t = loadExampleData();
+  const card = makeCard(bot, "예제 데이터를 불러왔습니다", "load_example");
+  addHTML(card, `<p class="hint" style="margin:0">자동차 ${t.rows.length}대의 제원과 연비. 열: ${t.header.map(h => esc(label(h))).join(", ")}</p>`);
+  return {
+    summary: `자동차 연비(Auto MPG) 데이터 ${t.rows.length}행을 불러옴. 열: ${t.header.map(label).join(", ")}. 연비(mpg)를 예측하는 데 주로 쓴다.`,
+    note: `자동차 연비 예제 데이터(${t.rows.length}대)를 불러왔습니다. 열은 ${t.header.map(h => NAMES[h] || h).join(", ")}입니다.`
+  };
+}
+
+function toolSummary(args, bot) {
+  const t = state.table;
+  const rowsHtml = t.cols.map((c, j) => {
+    if (!c.numeric) return `<tr><td>${esc(label(c.name))}</td><td>글자 (${c.cats.length}종)</td><td>${c.filled}</td><td colspan="4" style="text-align:left">${esc(c.cats.slice(0, 6).join(", "))}${c.cats.length > 6 ? " …" : ""}</td></tr>`;
+    const v = t.rows.map(r => r[j]).filter(x => !t.missing(x)).map(toNum);
+    const m = meanOf(v), sd = Math.sqrt(meanOf(v.map(x => (x - m) ** 2)));
+    c._stat = { m, sd, min: Math.min(...v), max: Math.max(...v) };
+    return `<tr><td>${esc(label(c.name))}</td><td>숫자</td><td>${v.length}</td><td>${fx(m, 2)}</td><td>${fx(sd, 2)}</td><td>${fx(c._stat.min, 2)}</td><td>${fx(c._stat.max, 2)}</td></tr>`;
+  }).join("");
+  const card = makeCard(bot, `데이터 요약 · ${state.name}`, "data_summary");
+  addHTML(card, `<div class="tbl"><table><thead><tr><th>열</th><th>종류</th><th>개수</th><th>평균</th><th>표준편차</th><th>최솟값</th><th>최댓값</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`);
+  const desc = t.cols.map(c => c.numeric ? `${label(c.name)}: 평균 ${fx(c._stat.m, 2)}, 범위 ${fx(c._stat.min, 2)}~${fx(c._stat.max, 2)}` : `${label(c.name)}: 글자 ${c.cats.length}종(${c.cats.slice(0, 5).join("/")})`);
+  return {
+    summary: `데이터 '${state.name}' ${t.rows.length}행 ${t.header.length}열.\n` + desc.join("\n"),
+    note: `${state.name} 데이터는 ${t.rows.length}행, ${t.header.length}개 열로 되어 있습니다. 숫자 열 ${t.cols.filter(c => c.numeric).length}개, 글자 열 ${t.cols.filter(c => !c.numeric).length}개입니다.`
+  };
+}
+
+function toolCorrelation(args, bot) {
+  const target = args.target ? needCol(args.target, "목표 열") : guessTarget();
+  const list = H().filter(h => h !== target && isNumCol(h)).map(h => { const { xs, ys } = pairs(h, target); return { h, r: pearson(xs, ys) }; })
+    .filter(o => Number.isFinite(o.r)).sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
+  if (!list.length) throw new ToolError("상관계수를 계산할 숫자 열이 없습니다.");
+  const card = makeCard(bot, `${label(target)}와의 상관계수`, "correlation");
+  addHTML(card, list.map(o => `<div class="hbar"><span title="${esc(label(o.h))}">${esc(NAMES[o.h] || o.h)}</span><div class="track"><div class="mid"></div><div class="fill ${o.r >= 0 ? "pos" : "neg"}" style="width:${Math.abs(o.r) * 50}%"></div></div><span>${fx(o.r, 2)}</span></div>`).join("")
+    + `<p class="hint">−1에 가까우면 한쪽이 커질 때 다른 쪽이 작아지고, +1에 가까우면 함께 커집니다.</p>`);
+  const top = list[0];
+  return {
+    summary: `목표 ${label(target)}와의 피어슨 상관계수(절댓값 큰 순): ` + list.map(o => `${label(o.h)} ${fx(o.r, 2)}`).join(", "),
+    note: `${josa(kn(target), "와/과")} 가장 상관이 큰 변수는 ${kn(top.h)}(상관계수 ${fx(top.r, 2)})입니다.`
+  };
+}
+
+function toolScatter(args, bot) {
+  const y = args.y ? needCol(args.y, "y") : guessTarget();
+  const x = args.x ? needCol(args.x, "x") : H().find(h => h !== y && isNumCol(h));
+  const { xs, ys } = pairs(x, y);
+  const card = makeCard(bot, `산점도 · ${label(x)} → ${label(y)}`, "scatter");
+  addChart(card, { xLabel: label(x), yLabel: label(y), series: [{ label: `${xs.length}개 데이터`, color: "--ann", data: xs.map((v, i) => ({ x: v, y: ys[i] })) }] });
+  const r = pearson(xs, ys);
+  return { summary: `${label(x)}(x)와 ${label(y)}(y)의 산점도, 데이터 ${xs.length}개, 상관계수 ${fx(r, 2)}`, note: `${josa(kn(x), "와/과")} ${kn(y)}의 산점도를 그렸습니다. 상관계수는 ${fx(r, 2)}입니다.` };
+}
+
+function toolRegression(args, bot) {
+  const y = args.y ? needCol(args.y, "y") : guessTarget();
+  let x;
+  if (args.x) x = needCol(args.x, "x");
+  else {                                   /* x를 말하지 않으면 y와 상관이 가장 큰 열 */
+    x = H().filter(h => h !== y && isNumCol(h)).map(h => { const p = pairs(h, y); return { h, r: Math.abs(pearson(p.xs, p.ys)) }; }).sort((a, b) => b.r - a.r)[0].h;
+  }
+  if (x === y) throw new ToolError("x와 y가 같은 열입니다.");
+  const mode = /lin|선형/.test(args.model || "") && !/poly|비선형|다항|non/.test(args.model || "") ? "linear"
+             : /poly|비선형|다항|non|2차/.test(args.model || "") ? "polynomial" : "both";
+  const { xs, ys } = pairs(x, y);
+  if (xs.length < 5) throw new ToolError("데이터가 너무 적습니다 (5개 이상 필요).");
+  /* 1차 과제와 같은 설정: 학습 80% / 테스트 20%, seed 42, 표준화, 선형 η=0.1·1000회, 2차 η=0.05·3000회 */
+  const rand = mulberry32(42), idx = shuffled(xs.length, rand), nTe = Math.floor(xs.length * 0.2);
+  const te = idx.slice(0, nTe), tr = idx.slice(nTe);
+  const xTr = tr.map(i => xs[i]), yTr = tr.map(i => ys[i]);
+  const mu = meanOf(xTr), sd = Math.sqrt(meanOf(xTr.map(v => (v - mu) ** 2))) || 1, z = v => (v - mu) / sd;
+  const lin = trainLinear(xTr.map(z), yTr, 0.1, 1000), poly = trainPoly(xTr.map(z), yTr, 0.05, 3000);
+  const yTe = te.map(i => ys[i]), zTe = te.map(i => z(xs[i]));
+  const mLin = metrics(yTe, zTe.map(lin.predict)), mPoly = metrics(yTe, zTe.map(poly.predict));
+  mLin.mse = mLin.rmse ** 2; mPoly.mse = mPoly.rmse ** 2;
+  const cL = linCoef(lin, mu, sd), cP = polyCoef(poly, mu, sd);
+  const showL = mode !== "polynomial", showP = mode !== "linear";
+
+  const title = mode === "linear" ? "선형회귀" : mode === "polynomial" ? "비선형회귀 (2차 다항)" : "선형회귀 vs 비선형회귀";
+  const card = makeCard(bot, `${title} · ${label(x)} → ${label(y)}`, "regression");
+  const winL = mLin.r2 >= mPoly.r2;
+  addHTML(card, `<div class="tbl"><table><thead><tr><th>모델 (경사하강법)</th><th>테스트 R²</th><th>MSE</th><th>MAE</th></tr></thead><tbody>
+    ${showL ? `<tr><td><span style="color:var(--lin)">●</span> 선형 ŷ = wx + b</td><td class="${showP && winL ? "win" : ""}">${fx(mLin.r2)}</td><td>${fx(mLin.mse, 2)}</td><td>${fx(mLin.mae, 2)}</td></tr>` : ""}
+    ${showP ? `<tr><td><span style="color:var(--good)">●</span> 2차 ŷ = w₂x² + w₁x + b</td><td class="${showL && !winL ? "win" : ""}">${fx(mPoly.r2)}</td><td>${fx(mPoly.mse, 2)}</td><td>${fx(mPoly.mae, 2)}</td></tr>` : ""}
+    </tbody></table></div>
+    ${showL ? `<p class="eq">선형: ${esc(linEq(cL))}</p>` : ""}${showP ? `<p class="eq">2차: ${esc(polyEq(cP))}</p>` : ""}
+    <p class="hint">학습 ${tr.length}개 / 테스트 ${te.length}개. 식의 x는 원래 단위의 ${esc(label(x))}입니다.</p>`);
+  const lo = Math.min(...xs), hi = Math.max(...xs), grid = Array.from({ length: 120 }, (_, i) => lo + (hi - lo) * i / 119);
+  const series = [
+    { label: "학습 데이터", color: "--ann", data: tr.map(i => ({ x: xs[i], y: ys[i] })) },
+    { label: "테스트 데이터", color: "--val", data: te.map(i => ({ x: xs[i], y: ys[i] })) }
+  ];
+  if (showL) series.push({ label: "선형", type: "line", color: "--lin", data: grid.map(g => ({ x: g, y: lin.predict(z(g)) })) });
+  if (showP) series.push({ label: "2차", type: "line", color: "--good", data: grid.map(g => ({ x: g, y: poly.predict(z(g)) })) });
+  const two = document.createElement("div"); two.className = "two"; card.appendChild(two);
+  addChart(two, { xLabel: label(x), yLabel: label(y), series });
+  const lossS = [];
+  if (showL) lossS.push({ label: "선형 손실", type: "line", color: "--lin", data: lin.loss.map((v, i) => ({ x: i + 1, y: v })) });
+  if (showP) lossS.push({ label: "2차 손실", type: "line", color: "--good", data: poly.loss.map((v, i) => ({ x: i + 1, y: v })) });
+  addChart(two, { xLabel: "반복 횟수 (epoch)", yLabel: "학습 MSE", logY: true, xMin: 1, series: lossS });
+
+  state.model = { type: "regression", x, y, mode, lin, poly, z, cL, cP };
+  const parts = [];
+  if (showL) parts.push(`선형회귀: ${linEq(cL)}, 테스트 R² ${fx(mLin.r2)}, MSE ${fx(mLin.mse, 2)}`);
+  if (showP) parts.push(`2차 비선형회귀: ${polyEq(cP)}, 테스트 R² ${fx(mPoly.r2)}, MSE ${fx(mPoly.mse, 2)}`);
+  const better = showL && showP ? (winL ? "선형회귀" : "2차 비선형회귀") : null;
+  return {
+    summary: `x=${label(x)}, y=${label(y)}, 경사하강법, 학습 ${tr.length}개/테스트 ${te.length}개.\n${parts.join("\n")}` + (better ? `\n테스트 R²가 더 높은 모델: ${better}` : ""),
+    note: (better ? `${josa(kn(x), "으로/로")} ${josa(kn(y), "을/를")} 예측했을 때 테스트 R²는 선형 ${fx(mLin.r2)}, 2차 ${fx(mPoly.r2)}로 ${josa(better, "이/가")} 더 정확합니다.`
+                  : `${title} 결과 테스트 R²는 ${fx(showL ? mLin.r2 : mPoly.r2)}입니다.`)
+  };
+}
+
+function parseHidden(h) {
+  let a = Array.isArray(h) ? h : String(h ?? "").split(/[^0-9]+/);
+  a = a.map(Number).filter(v => Number.isFinite(v) && v >= 1).map(v => Math.min(128, Math.round(v))).slice(0, 4);
+  return a.length ? a : [16, 8];
+}
+const clampNum = (v, lo, hi, def) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(hi, Math.max(lo, n)) : def; };
+
+async function toolTrainAnn(args, bot) {
+  const target = args.target ? needCol(args.target, "예측할 열") : guessTarget();
+  let feats = args.features ?? args.inputs ?? [];
+  if (typeof feats === "string") feats = feats.split(/[,，/]/);
+  feats = feats.map(f => String(f).trim()).filter(f => f && !/^(all|전부|전체|모두)$/i.test(f)).map(f => needCol(f, "입력", false)).filter(f => f !== target);
+  const design = buildDesign(state.table, target, feats.length ? [...new Set(feats)] : null);
+  if (design.error) throw new ToolError(design.error);
+  if (design.X.length < 20) throw new ToolError("신경망을 학습하려면 데이터가 20행 이상 필요합니다.");
+  const cfg = { hidden: parseHidden(args.hidden), lr: clampNum(args.lr, 1e-4, 0.3, 0.01), epochs: Math.round(clampNum(args.epochs, 10, 3000, 1000)),
+    batch: 32, l2: 1e-3, patience: 100, seed: 42, testRatio: 0.2 };
+  const S = prepare(design, cfg);
+
+  const card = makeCard(bot, `인공신경망 학습 · ${label(target)} 예측`, "train_ann");
+  const names = design.spec.map(s => s.name);
+  addHTML(card, `<p class="hint" style="margin:0">구조: 입력 ${design.nIn} → ${cfg.hidden.join(" → ")} (ReLU) → 출력 1 · 학습률 ${cfg.lr} · 최대 ${cfg.epochs} epoch · 미니배치 32 · L2 0.001 · 조기 종료 100<br>입력 열: ${names.map(n => esc(NAMES[n] || n)).join(", ")}${design.dropped ? ` · 빈칸 있는 ${design.dropped}행 제외` : ""}</p>`);
+  const status = addHTML(card, `<p class="status">학습 준비 중…</p>`).firstChild;
+  const two = document.createElement("div"); two.className = "two"; card.appendChild(two);
+  const lossOpts = () => ({ xLabel: "epoch", yLabel: "MSE (표준화)", logY: true, xMin: 1, series: [
+    { label: "학습", type: "line", color: "--ann", data: S.hTr.map((v, i) => ({ x: i + 1, y: v })) },
+    { label: "검증", type: "line", color: "--val", data: S.hVa.map((v, i) => ({ x: i + 1, y: v })) }] });
+  let lossChart = null, last = 0;
+  while (!S.done) {                         /* 30ms씩 학습하고 화면을 갱신 (화면 멈춤 방지) */
+    const t0 = performance.now();
+    while (!S.done && performance.now() - t0 < 30) runEpoch(S);
+    if (performance.now() - last > 250 || S.done) {
+      last = performance.now();
+      status.textContent = `epoch ${S.epoch} / ${cfg.epochs} · 학습 MSE ${fx(S.hTr[S.hTr.length - 1], 4)} · 검증 MSE ${fx(S.hVa[S.hVa.length - 1], 4)}`;
+      if (S.epoch > 1) { if (!lossChart) lossChart = addChart(two, lossOpts()); else { lossChart.opts = lossOpts(); plot(lossChart.cv, lossChart.opts); } }
+    }
+    await sleep(0);
+  }
+  if (S.diverged) throw new ToolError("손실이 발산했습니다. 학습률을 더 작게 해 보세요.");
+  const r = finish(S);
+  status.textContent = `${S.epoch} epoch에서 종료${S.stoppedEarly ? " (조기 종료)" : ""} · 검증 손실이 가장 낮았던 ${S.bestEpoch} epoch의 가중치 사용`;
+  const lo = Math.min(...r.truth, ...r.annP), hi = Math.max(...r.truth, ...r.annP);
+  addChart(two, { xLabel: `실제 ${label(target)}`, yLabel: "예측값", square: true, series: [
+    { label: "선형회귀", type: "cross", color: "--lin", data: r.truth.map((t, i) => ({ x: t, y: r.linP[i] })) },
+    { label: "신경망", color: "--ann", data: r.truth.map((t, i) => ({ x: t, y: r.annP[i] })) },
+    { label: "y = x", type: "dash", color: "--muted", data: [{ x: lo, y: lo }, { x: hi, y: hi }] }] });
+  const win = r.ann.r2 >= r.lin.r2;
+  addHTML(card, `<div class="tbl"><table><thead><tr><th>모델 (테스트 ${r.truth.length}개)</th><th>R²</th><th>RMSE</th><th>MAE</th></tr></thead><tbody>
+    <tr><td><span style="color:var(--ann)">●</span> 인공신경망 (MLP)</td><td class="${win ? "win" : ""}">${fx(r.ann.r2)}</td><td>${fx(r.ann.rmse, 2)}</td><td>${fx(r.ann.mae, 2)}</td></tr>
+    <tr><td><span style="color:var(--lin)">●</span> 다중 선형회귀</td><td class="${win ? "" : "win"}">${fx(r.lin.r2)}</td><td>${fx(r.lin.rmse, 2)}</td><td>${fx(r.lin.mae, 2)}</td></tr>
+    </tbody></table></div>`);
+
+  state.model = { type: "ann", S, design, target };
+  return {
+    summary: `인공신경망(MLP) 학습 완료. 목표 ${label(target)}, 입력 ${names.map(label).join(", ")}. 구조 ${design.nIn}-${cfg.hidden.join("-")}-1, ${S.epoch} epoch(최적 ${S.bestEpoch}).\n테스트 성능: 신경망 R² ${fx(r.ann.r2)}, RMSE ${fx(r.ann.rmse, 2)}, MAE ${fx(r.ann.mae, 2)} / 다중 선형회귀 R² ${fx(r.lin.r2)}, RMSE ${fx(r.lin.rmse, 2)}, MAE ${fx(r.lin.mae, 2)}.`,
+    note: `신경망의 테스트 R²는 ${fx(r.ann.r2)}, 다중 선형회귀는 ${fx(r.lin.r2)}로 ${win ? "신경망이" : "선형회귀가"} 더 정확했습니다. 이제 값을 말하면 이 모델로 예측할 수 있습니다.`
+  };
+}
+
+function toolPredict(args, bot) {
+  const M = state.model;
+  if (!M) throw new ToolError("아직 학습한 모델이 없습니다. 먼저 회귀 분석이나 신경망 학습을 요청해 주세요.");
+  let raw = args.values ?? args.inputs ?? {};
+  if (typeof raw !== "object" || Array.isArray(raw)) raw = {};
+  for (const [k, v] of Object.entries(args)) if (!["values", "inputs", "model"].includes(k) && resolveCol(k)) raw[k] = v;  /* {"weight":3000} 처럼 바로 온 경우 */
+  const given = {}, ignored = [];
+  for (const [k, v] of Object.entries(raw)) { const c = resolveCol(k); if (c) given[c] = v; else ignored.push(k); }
+
+  if (M.type === "regression") {
+    let v = given[M.x];
+    if (v == null) { const nums = Object.values(raw).map(toNum).filter(Number.isFinite); if (nums.length === 1) v = nums[0]; }
+    v = toNum(v);
+    if (!Number.isFinite(v)) throw new ToolError(`마지막 모델은 ${label(M.x)}로 ${label(M.y)}를 예측하는 회귀 모델입니다. ${NAMES[M.x] || M.x} 값을 알려 주세요.`);
+    const pl = M.lin.predict(M.z(v)), pp = M.poly.predict(M.z(v));
+    const card = makeCard(bot, `예측 · ${label(M.x)} = ${v}`, "predict");
+    addHTML(card, `<div class="big">${M.mode !== "polynomial" ? `<div><div class="k">선형회귀</div><div class="v lin">${fx(pl, 2)}</div></div>` : ""}${M.mode !== "linear" ? `<div><div class="k">2차 비선형회귀</div><div class="v good">${fx(pp, 2)}</div></div>` : ""}</div><p class="hint">예측 대상: ${esc(label(M.y))}</p>`);
+    return { summary: `회귀 모델로 ${label(M.x)}=${v}일 때 ${label(M.y)} 예측: 선형 ${fx(pl, 2)}, 2차 ${fx(pp, 2)}`, note: `${josa(kn(M.x), "이/가")} ${v}일 때 예상 ${josa(kn(M.y), "은/는")} 선형회귀 ${fx(pl, 2)}, 2차 회귀 ${fx(pp, 2)}입니다.` };
+  }
+
+  const { design, S, target } = M, used = [], vals = design.spec.map(s => {
+    let v = given[s.name], dflt = v == null || v === "";
+    if (!dflt && s.type === "cat") {
+      const t = String(v).trim().toLowerCase(), m = CAT_ALIASES[t] || t;
+      v = s.cats.find(c => c.toLowerCase() === m) ?? s.cats.find(c => c.toLowerCase().includes(m));
+      if (v == null) dflt = true;
+    }
+    if (!dflt && s.type === "num" && !Number.isFinite(toNum(v))) dflt = true;
+    if (dflt) v = s.def;
+    used.push({ s, v, dflt });
+    return v;
+  });
+  if (!used.some(u => !u.dflt)) throw new ToolError(`입력값을 하나도 알아듣지 못했습니다. 모델의 입력 열: ${design.spec.map(s => NAMES[s.name] || s.name).join(", ")}`);
+  const p = S.predictOne(encode(design.spec, vals));
+  const card = makeCard(bot, `예측 · ${label(target)}`, "predict");
+  addHTML(card, `<div class="big"><div><div class="k">인공신경망</div><div class="v ann">${fx(p.ann, 2)}</div></div><div><div class="k">다중 선형회귀</div><div class="v lin">${fx(p.lin, 2)}</div></div></div>
+    <div class="tbl" style="margin-top:8px"><table><thead><tr><th>입력</th><th>값</th><th></th></tr></thead><tbody>${used.map(u => `<tr><td>${esc(label(u.s.name))}</td><td>${esc(u.v)}</td><td style="color:var(--muted)">${u.dflt ? "말하지 않아 중앙값·최빈값 사용" : "입력값"}</td></tr>`).join("")}</tbody></table></div>
+    ${ignored.length ? `<p class="hint">모델 입력이 아니어서 무시한 값: ${esc(ignored.join(", "))}</p>` : ""}`);
+  const said = used.filter(u => !u.dflt).map(u => `${label(u.s.name)}=${u.v}`), dfl = used.filter(u => u.dflt).map(u => `${label(u.s.name)}=${u.v}`);
+  return {
+    summary: `신경망 모델로 ${label(target)} 예측: 신경망 ${fx(p.ann, 2)}, 다중 선형회귀 ${fx(p.lin, 2)}.\n사용자가 준 값: ${said.join(", ")}\n주지 않아 대표값을 쓴 입력: ${dfl.join(", ") || "없음"}`,
+    note: `입력한 조건에서 예상 ${josa(kn(target), "은/는")} 신경망 ${fx(p.ann, 2)}, 선형회귀 ${fx(p.lin, 2)}입니다.` + (dfl.length ? ` 말하지 않은 ${dfl.length}개 입력은 데이터의 대표값을 썼습니다.` : "")
+  };
+}
+
+/* ===================== LLM 엔진 (WebLLM · Ollama) ===================== */
+const Engine = {
+  kind: null, ready: false, name: "", web: null,
+  async complete(messages, { json = false, onToken = null } = {}) {
+    if (this.kind === "webllm") return webllmComplete(messages, json, onToken);
+    if (this.kind === "ollama") return ollamaComplete(messages, json, onToken);
+    throw new Error("LLM이 연결되지 않았습니다.");
+  }
+};
+let jsonModeOK = true;
+async function webllmComplete(messages, json, onToken) {
+  const req = { messages, temperature: json ? 0 : 0.3, max_tokens: json ? 320 : 700 };
+  if (json && jsonModeOK) req.response_format = { type: "json_object" };
+  try {
+    if (!onToken) { const r = await Engine.web.chat.completions.create(req); return r.choices[0].message.content || ""; }
+    const chunks = await Engine.web.chat.completions.create({ ...req, stream: true });
+    let out = "";
+    for await (const c of chunks) { out += c.choices[0]?.delta?.content || ""; onToken(out); }
+    return out;
+  } catch (e) {
+    if (req.response_format) { jsonModeOK = false; return webllmComplete(messages, json, onToken); }  /* JSON 모드를 지원하지 않는 모델 */
+    throw e;
+  }
+}
+async function ollamaComplete(messages, json, onToken) {
+  const base = $("ollamaUrl").value.trim().replace(/\/+$/, "");
+  const body = { model: $("ollamaModel").value.trim(), messages, stream: !!onToken, options: { temperature: json ? 0 : 0.3 } };
+  if (json) body.format = "json";
+  const res = await fetch(base + "/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`Ollama 응답 오류 ${res.status}: ${await res.text()}`);
+  if (!onToken) return (await res.json()).message?.content || "";
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", out = "";
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let k; while ((k = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+      if (line) { try { out += JSON.parse(line).message?.content || ""; onToken(out); } catch (e) { /* 줄이 덜 왔을 때 */ } }
+    }
+  }
+  return out;
+}
+
+function setPill(cls, text) { const p = $("llmPill"); p.className = "pill " + cls; p.textContent = text; }
+function llmMsg(text, err) { $("llmMsg").className = err ? "msg error" : "msg"; $("llmMsg").textContent = text; }
+const engineChoice = () => document.querySelector("input[name=engine]:checked").value;
+document.querySelectorAll("input[name=engine]").forEach(r => r.addEventListener("change", () => {
+  const v = engineChoice();
+  $("paneWebllm").hidden = v !== "webllm"; $("paneOllama").hidden = v !== "ollama"; $("paneRule").hidden = v !== "rule";
+  $("loadLlm").textContent = v === "rule" ? "규칙 기반으로 사용" : "LLM 연결";
+}));
+
+async function connect() {
+  const v = engineChoice(), btn = $("loadLlm");
+  btn.disabled = true; llmMsg("");
+  try {
+    if (v === "rule") {
+      Object.assign(Engine, { kind: "rule", ready: true, name: "규칙 기반 (LLM 없음)" });
+      setPill("on", "규칙 기반"); llmMsg("LLM 없이 키워드 규칙으로 프로그램을 고릅니다.");
+    } else if (v === "webllm") {
+      if (!navigator.gpu) throw new Error("이 브라우저는 WebGPU를 지원하지 않습니다. PC의 Chrome 또는 Edge 최신 버전에서 열거나, Ollama 방식을 쓰세요.");
+      setPill("load", "불러오는 중"); $("barWrap").hidden = false; $("bar").style.width = "0";
+      llmMsg("WebLLM 라이브러리를 불러오는 중…");
+      const webllm = await import("https://esm.run/@mlc-ai/web-llm@0.2");
+      const ids = webllm.prebuiltAppConfig.model_list.map(m => m.model_id);
+      let id = $("model").value;
+      if (!ids.includes(id)) id = ids.find(i => /^Qwen2\.5-1\.5B-Instruct-q4f16/.test(i)) || ids.find(i => /Instruct/.test(i));
+      if (Engine.web) { try { await Engine.web.unload(); } catch (e) {} }
+      Engine.ready = false;
+      Engine.web = await webllm.CreateMLCEngine(id, { initProgressCallback: p => {
+        $("bar").style.width = Math.round((p.progress || 0) * 100) + "%";
+        llmMsg(p.text.replace(/\[.*?\]\s*/, "").slice(0, 140));
+      } });
+      jsonModeOK = true;
+      Object.assign(Engine, { kind: "webllm", ready: true, name: id.replace(/-q4f16_1-MLC$/, "") });
+      $("bar").style.width = "100%";
+      setPill("on", "준비됨"); llmMsg(`${Engine.name} 모델이 이 브라우저의 GPU에서 실행 중입니다.`);
+    } else {
+      const base = $("ollamaUrl").value.trim().replace(/\/+$/, ""), model = $("ollamaModel").value.trim();
+      setPill("load", "연결 중");
+      let tags;
+      try { tags = await (await fetch(base + "/api/tags")).json(); }
+      catch (e) { throw new Error("Ollama에 연결하지 못했습니다. Ollama가 실행 중인지, OLLAMA_ORIGINS=* 로 실행했는지 확인하세요. (브라우저가 로컬 네트워크 접근 허용을 물으면 허용)"); }
+      const names = (tags.models || []).map(m => m.name);
+      $("ollamaList").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+      if (!names.some(n => n === model || n === model + ":latest"))
+        throw new Error(`설치된 모델 중 '${model}'이 없습니다. 설치된 모델: ${names.join(", ") || "없음"}  (예: ollama pull qwen2.5:3b)`);
+      Object.assign(Engine, { kind: "ollama", ready: true, name: "Ollama · " + model });
+      setPill("on", "준비됨"); llmMsg(`Ollama의 ${model} 모델에 연결했습니다.`);
+    }
+  } catch (e) {
+    if (Engine.kind !== "webllm" || !Engine.web) Engine.ready = false;
+    setPill("bad", "실패"); llmMsg(e.message || String(e), true);
+  } finally { btn.disabled = false; }
+}
+$("loadLlm").addEventListener("click", connect);
+
+/* ===================== 계획: LLM이 도구를 JSON으로 고름 ===================== */
+function plannerSystem() {
+  const t = state.table;
+  const cols = t ? t.cols.map(c => `${c.name}${NAMES[c.name] ? `(${NAMES[c.name]})` : ""}${c.numeric ? "" : "[글자]"}`).join(", ") : "아직 없음 (데이터가 필요하면 load_example을 먼저 넣어라)";
+  const M = state.model;
+  const model = !M ? "없음" : M.type === "ann" ? `인공신경망 (목표 ${M.target}, 입력 ${M.design.spec.map(s => s.name).join(", ")})` : `회귀 (x=${M.x}, y=${M.y})`;
+  const recent = state.history.slice(-3).map(h => `사용자: ${h.user}\n실행: ${h.did}`).join("\n") || "없음";
+  return `너는 데이터 분석 프로그램을 조작하는 도우미다. 사용자의 말을 읽고 실행할 도구를 골라 JSON 하나로만 답한다. 설명 문장은 쓰지 않는다.
+
+도구 목록:
+- load_example: 예제 데이터(자동차 연비 Auto MPG)를 불러온다. args: {}
+- data_summary: 현재 데이터의 열, 행 수, 기본 통계를 보여 준다. args: {}
+- correlation: 각 숫자 열과 목표 열의 상관계수. args: {"target": 열}
+- scatter: 두 열의 산점도. args: {"x": 열, "y": 열}
+- regression: 경사하강법 선형회귀 / 2차 비선형회귀. args: {"x": 입력 열 하나, "y": 예측할 열, "model": "linear" | "polynomial" | "both"}
+- train_ann: 인공신경망(MLP) 학습. args: {"target": 예측할 열, "features": [입력 열들] (비우면 전부), "hidden": [16, 8], "lr": 0.01, "epochs": 1000}
+- predict: 마지막으로 학습한 모델로 예측. args: {"values": {열: 값}}
+- chat: 프로그램 실행 없이 대답만 (인사, 개념 질문, 사용법). args: {}
+
+현재 데이터 열: ${cols}
+마지막으로 학습한 모델: ${model}
+최근 대화:
+${recent}
+
+규칙:
+- 열 이름은 반드시 위 '현재 데이터 열'의 영어 이름으로 쓴다. (예: 마력→horsepower, 무게→weight, 연비→mpg)
+- 사용자가 말하지 않은 hidden, lr, epochs는 넣지 않는다.
+- 여러 작업이면 순서대로 최대 3개까지 넣는다.
+- 출력 형식: {"actions": [{"tool": "도구 이름", "args": {...}}]}
+
+예시:
+사용자: 예제 데이터 불러와서 요약해줘
+{"actions": [{"tool": "load_example", "args": {}}, {"tool": "data_summary", "args": {}}]}
+사용자: 마력으로 연비 선형회귀랑 비선형회귀 비교해줘
+{"actions": [{"tool": "regression", "args": {"x": "horsepower", "y": "mpg", "model": "both"}}]}
+사용자: 신경망으로 연비 예측 모델 만들어줘. 은닉층은 32개 하나
+{"actions": [{"tool": "train_ann", "args": {"target": "mpg", "features": [], "hidden": [32]}}]}
+사용자: 무게 3000, 마력 130이면 연비는?
+{"actions": [{"tool": "predict", "args": {"values": {"weight": 3000, "horsepower": 130}}}]}
+사용자: 연비랑 관련이 큰 변수는?
+{"actions": [{"tool": "correlation", "args": {"target": "mpg"}}]}
+사용자: 경사하강법이 뭐야?
+{"actions": [{"tool": "chat", "args": {}}]}`;
+}
+
+function normalizeAction(a) {
+  if (!a || typeof a !== "object") return null;
+  let tool = String(a.tool ?? a.name ?? a.function ?? a.action ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  let args = a.args ?? a.arguments ?? a.parameters ?? a.params ?? {};
+  if (typeof args === "string") { try { args = JSON.parse(args); } catch (e) { args = {}; } }
+  if (typeof args !== "object" || args === null || Array.isArray(args)) args = {};
+  const al = TOOL_ALIASES[tool];
+  if (Array.isArray(al)) { tool = al[0]; args = { ...al[1], ...args }; } else if (al) tool = al;
+  return TOOLS[tool] ? { tool, args } : null;
+}
+function parsePlan(raw) {
+  if (!raw) return null;
+  const s = raw.replace(/```(json)?/gi, "");
+  const i = s.search(/[\[{]/), j = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]"));
+  if (i < 0 || j <= i) return null;
+  let obj;
+  try { obj = JSON.parse(s.slice(i, j + 1)); } catch (e) { return null; }
+  const list = Array.isArray(obj) ? obj : Array.isArray(obj.actions) ? obj.actions : obj.tool || obj.name ? [obj] : [];
+  const actions = list.map(normalizeAction).filter(Boolean).slice(0, 3);
+  return actions.length ? { actions } : null;
+}
+
+/* LLM이 없거나 JSON을 못 만들었을 때 쓰는 키워드 규칙 */
+function rulePlan(text) {
+  const t = text.toLowerCase(), acts = [], ms = () => mentions(text).map(m => m.col);
+  const has = re => re.test(t);
+  if (has(/예제|불러|로드|load/)) acts.push({ tool: "load_example", args: {} });
+  const nums = [...text.matchAll(/-?\d+(?:\.\d+)?/g)];
+  const wantPredict = has(/예측해|예상|이면|일 때|일때|라면|얼마|predict/) && nums.length > 0 && !has(/모델 만들|학습|회귀 분석/);
+  if (wantPredict) {
+    const values = {}, words = text;
+    for (const m of mentions(words)) {
+      const rest = words.slice(m.pos), n = /-?\d+(?:\.\d+)?/.exec(rest);
+      if (n && n.index < 18) values[m.col] = Number(n[0]);
+    }
+    for (const [k, v] of Object.entries(CAT_ALIASES)) if (text.includes(k)) values.origin = v;
+    if (!Object.keys(values).length) values.value = Number(nums[0][0]);
+    acts.push({ tool: "predict", args: { values } });
+  } else if (has(/신경망|ann|mlp|딥러닝|뉴럴/)) {
+    const cols = ms(), target = cols.includes("mpg") || !state.table ? "mpg" : (has(/예측/) ? cols[cols.length - 1] : undefined);
+    const args = { target, features: cols.filter(c => c !== target) };
+    const hm = /은닉[^\d]*(\d+(?:\s*[,，]\s*\d+)*)/.exec(text); if (hm) args.hidden = hm[1];
+    acts.push({ tool: "train_ann", args });
+  } else if (has(/회귀|regression|추세선/)) {
+    const cols = ms(), lin = has(/(^|[^비])선형/), poly = has(/비선형|다항|2차|곡선|poly/);
+    const model = lin && !poly ? "linear" : poly && !lin ? "polynomial" : "both";
+    let x = cols.find(c => c !== "mpg"), y = cols.includes("mpg") ? "mpg" : cols[1];
+    if (!state.table && !x) x = "horsepower";
+    acts.push({ tool: "regression", args: { x, y, model } });
+  } else if (has(/상관|관련|관계가 큰|영향/)) {
+    acts.push({ tool: "correlation", args: { target: ms()[0] } });
+  } else if (has(/산점도|그래프|그려|scatter|plot/)) {
+    const cols = ms(); acts.push({ tool: "scatter", args: { x: cols[0], y: cols[1] } });
+  } else if (has(/요약|통계|어떤 데이터|열 목록|컬럼|summary|구성/) || (acts.length && has(/보여|확인/))) {
+    acts.push({ tool: "data_summary", args: {} });
+  }
+  if (!acts.length) acts.push({ tool: "chat", args: {} });
+  return { actions: acts };
+}
+const FAQ = [
+  [/경사하강|gradient/, "경사하강법은 손실 함수(MSE)를 파라미터로 편미분해 기울기를 구하고, 기울기의 반대 방향으로 학습률 η만큼 조금씩 이동하기를 반복해 손실을 최소로 만드는 방법입니다. 이 사이트의 회귀와 신경망 모두 이 방법으로 학습합니다."],
+  [/역전파|backprop/, "역전파는 출력층의 오차 δ = 2(ŷ−y)/m 에서 시작해 연쇄법칙으로 한 층씩 거꾸로 기울기를 전달하는 방법입니다. 한 번의 역방향 계산으로 모든 가중치의 기울기를 구할 수 있습니다."],
+  [/비선형|다항/, "비선형회귀(2차 다항회귀)는 ŷ = w₂x² + w₁x + b 처럼 제곱항을 넣어 곡선 관계를 표현합니다. x에 대해서는 곡선이지만 파라미터에 대해서는 선형이라 경사하강법으로 그대로 학습할 수 있습니다."],
+  [/선형회귀|선형 회귀/, "선형회귀는 ŷ = wx + b 직선으로 x와 y의 관계를 나타내고, 평균제곱오차가 가장 작아지는 w와 b를 경사하강법으로 찾습니다."],
+  [/신경망|mlp|ann/, "인공신경망(MLP)은 입력 → 은닉층(ReLU) → 출력으로 이어진 층 구조입니다. 비선형 활성화 함수 덕분에 사람이 식의 형태를 정하지 않아도 곡선 관계와 변수 간 상호작용을 학습합니다."],
+  [/r2|r²|결정계수/, "R²(결정계수)는 1 − (잔차 제곱합 / 평균과의 차이 제곱합)입니다. 1에 가까울수록 모델이 y의 변동을 잘 설명합니다."],
+  [/과적합|overfit/, "과적합은 모델이 학습 데이터에만 지나치게 맞춰져 새 데이터에서 성능이 떨어지는 현상입니다. 이 사이트의 신경망은 L2 정규화와 조기 종료로 과적합을 줄입니다."],
+  [/표준화|정규화/, "표준화는 (x − 평균) / 표준편차로 값을 평균 0, 표준편차 1로 바꾸는 것입니다. 단위가 큰 변수 때문에 기울기가 폭발하는 것을 막아 경사하강법이 안정적으로 수렴합니다."]
+];
+function ruleChat(text) {
+  const t = text.toLowerCase(), hit = FAQ.find(([re]) => re.test(t));
+  return hit ? hit[1] : "이렇게 말해 보세요: \"예제 데이터 불러와서 요약해줘\", \"마력으로 연비 회귀분석 해줘\", \"신경망으로 연비 예측 모델 만들어줘\", \"무게 3000, 마력 130이면 연비는?\"";
+}
+
+/* ===================== 대화 처리 ===================== */
+const planText = p => p.actions.map(a => `${a.tool}(${Object.entries(a.args).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ")})`).join(" → ");
+
+function explainMessages(text, results) {
+  return [
+    { role: "system", content: "너는 데이터처리개론 수업의 데이터 분석 도우미다. 반드시 한국어로 답한다. 아래 '실행 결과'에 있는 숫자와 사실만 근거로 사용자의 질문에 3~5문장으로 쉽게 설명한다. 실행 결과에 없는 숫자는 절대 만들지 않는다. 표, 코드, 제목은 쓰지 않는다. R²는 1에 가까울수록, MSE·RMSE·MAE는 작을수록 좋다." },
+    { role: "user", content: `질문: ${text}\n\n실행 결과:\n${results.map(r => r.error ? `[${r.tool}] 실패: ${r.error}` : `[${r.tool}] ${r.summary}`).join("\n\n")}` }
+  ];
+}
+function chatMessages(text) {
+  const msgs = [{ role: "system", content: `너는 데이터처리개론 수업(선형회귀, 비선형회귀, 경사하강법, 인공신경망)의 도우미다. 반드시 한국어로 3~6문장 이내로 정확하게 답한다. 이 사이트에서는 데이터를 불러와 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측을 대화로 실행할 수 있다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
+  state.history.slice(-3).forEach(h => { msgs.push({ role: "user", content: h.user }); msgs.push({ role: "assistant", content: h.reply.slice(0, 400) }); });
+  msgs.push({ role: "user", content: text });
+  return msgs;
+}
+
+async function handle(text) {
+  text = text.trim();
+  if (!text || state.busy) return;
+  state.busy = true; $("sendBtn").disabled = true;
+  addUser(text);
+  const useLLM = Engine.ready && Engine.kind !== "rule";
+  const bot = addBot(useLLM ? Engine.name : "규칙 기반");
+  if (!Engine.ready) addText(bot, "LLM이 아직 연결되지 않아 키워드 규칙으로 처리합니다. 왼쪽 ‘LLM 연결’을 누르면 오픈소스 LLM이 판단합니다.", "hint");
+  const thinking = addText(bot, useLLM ? "LLM이 실행할 프로그램을 고르는 중" : "처리 중", "thinking");
+  let plan = null, raw = "", source = useLLM ? "LLM" : "규칙", llmErr = null;
+  try {
+    if (useLLM) {
+      try { raw = await Engine.complete([{ role: "system", content: plannerSystem() }, { role: "user", content: text }], { json: true }); plan = parsePlan(raw); }
+      catch (e) { llmErr = e; }
+      if (!plan) { plan = rulePlan(text); source = "규칙 (LLM 응답을 해석하지 못해 대신 사용)"; }
+    } else plan = rulePlan(text);
+    thinking.remove();
+
+    const d = document.createElement("details"); d.className = "plan";
+    d.innerHTML = `<summary><b>${esc(source)}</b>의 결정: ${esc(planText(plan))}</summary><pre>${esc(raw ? raw.trim() : JSON.stringify(plan))}</pre>${llmErr ? `<p class="hint">LLM 오류: ${esc(llmErr.message)}</p>` : ""}`;
+    bot.appendChild(d);
+
+    const results = [];
+    for (const a of plan.actions) {
+      if (a.tool === "chat") continue;
+      try {
+        if (TOOLS[a.tool].needsData && !state.table) {
+          await toolLoadExample({}, bot);
+          results.push({ tool: "load_example", summary: "데이터가 없어 예제(자동차 연비) 데이터를 자동으로 불러옴.", note: "데이터가 없어 예제 데이터(자동차 연비)를 먼저 불러왔습니다." });
+        }
+        results.push({ tool: a.tool, ...(await TOOLS[a.tool].run(a.args, bot)) });
+      } catch (e) {
+        const c = makeCard(bot, "실행하지 못했습니다", a.tool); c.classList.add("err");
+        addHTML(c, `<p style="margin:0">${esc(e.message)}</p>`);
+        results.push({ tool: a.tool, error: e.message });
+        if (!(e instanceof ToolError)) console.error(e);
+      }
+    }
+
+    const out = addText(bot, "", useLLM ? "thinking" : "");
+    let reply = "";
+    if (useLLM) {
+      try {
+        reply = await Engine.complete(results.length ? explainMessages(text, results) : chatMessages(text), { onToken: s => { out.textContent = s; scrollDown(); } });
+      } catch (e) { reply = (results.length ? results.map(r => r.note || r.error).join("\n") : ruleChat(text)) + `\n(LLM 설명 생성 실패: ${e.message})`; }
+      out.classList.remove("thinking");
+    } else reply = results.length ? results.map(r => r.note || r.error).join("\n") : ruleChat(text);
+    out.textContent = reply.trim();
+    state.history.push({ user: text, did: planText(plan), reply: reply.trim() });
+  } catch (e) {
+    thinking.remove(); addText(bot, "오류가 났습니다: " + e.message); console.error(e);
+  } finally {
+    state.busy = false; $("sendBtn").disabled = false; scrollDown();
+  }
+}
+
+function welcome() {
+  const bot = addBot("안내");
+  addText(bot, "안녕하세요! 왼쪽에서 오픈소스 LLM을 연결한 뒤, 하고 싶은 분석을 말로 요청해 보세요.\n예) “예제 데이터 불러와서 요약해줘”, “마력으로 연비 선형회귀랑 비선형회귀 비교해줘”, “신경망으로 연비 예측 모델 만들어줘”\n엑셀·CSV 파일을 올리면 그 데이터로도 분석할 수 있습니다.");
+}
+
+/* ===================== 화면 이벤트 ===================== */
+$("sendForm").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value = ""; handle(v); });
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("sendForm").requestSubmit(); } });
+$("sugg").addEventListener("click", e => { if (e.target.tagName === "BUTTON") handle(e.target.textContent); });
+$("resetBtn").addEventListener("click", () => { if (state.busy) return; log.innerHTML = ""; charts.length = 0; state.history = []; welcome(); });
+function dataMsg(t, err) { $("dataMsg").className = err ? "msg error" : "msg"; $("dataMsg").textContent = t; }
+$("exampleBtn").addEventListener("click", () => { loadExampleData(); dataMsg("예제 데이터를 불러왔습니다. 이제 대화로 분석해 보세요."); });
+$("pasteBtn").addEventListener("click", () => {
+  try { setTable(parseDelimited($("paste").value.trim()), "붙여넣은 표"); dataMsg("붙여넣은 표를 사용합니다."); } catch (e) { dataMsg(e.message, true); }
+});
+async function openFile(file) {
+  try {
+    const sheets = await readFileAsSheets(file);
+    const pick = sheets.find(s => { const t = tableFromRows(s.rows); return !t.error && t.cols.some(c => c.numeric); });
+    if (!pick) throw new Error("숫자 열이 있는 시트를 찾지 못했습니다.");
+    setTable(pick.rows, sheets.length > 1 ? `${file.name} · ${pick.name}` : file.name);
+    dataMsg(`${file.name}을(를) 불러왔습니다. 열 이름을 그대로 말하면 됩니다.`);
+  } catch (e) { dataMsg(e.message, true); }
+}
+$("file").addEventListener("change", e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; });
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { if (e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]); });
+if (!navigator.gpu) { llmMsg("이 브라우저에는 WebGPU가 없어 ‘브라우저’ 방식을 쓸 수 없습니다. Ollama나 ‘LLM 없이’를 고르세요.", true); }
+welcome();
+</script>
+</body>
+</html>
