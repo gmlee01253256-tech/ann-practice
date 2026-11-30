@@ -53,7 +53,8 @@
   /* ---------- 전체 틀: 첫 화면은 가운데 인사 + 입력창, 대화가 시작되면 입력창이 아래로 ---------- */
   .app { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
   .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; gap: 10px; }
-  .brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-serif); font-size: 1rem; font-weight: 500; color: var(--ink); }
+  .brand { background: transparent; border: 0; padding: 4px 8px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 9px; font-family: var(--font-serif); font-size: 1rem; font-weight: 500; color: var(--ink); }
+  .brand:hover { background: var(--grid); }
   .brand.hide { visibility: hidden; }
   body.chatting .brand.hide { visibility: visible; }
   .top-actions { display: flex; gap: 4px; }
@@ -195,7 +196,7 @@
 <body>
 <div class="app">
   <div class="topbar">
-    <div class="brand hide"><svg viewBox="0 0 40 40" width="22" height="22" aria-hidden="true"><rect x="4" y="21" width="8" height="14" rx="4" fill="var(--accent)"/><rect x="16" y="13" width="8" height="22" rx="4" fill="var(--accent)"/><rect x="28" y="5" width="8" height="30" rx="4" fill="var(--accent)"/></svg>이강민의 데이터처리 비서</div>
+    <button type="button" class="brand hide" id="brandBtn" title="처음 화면으로"><svg viewBox="0 0 40 40" width="22" height="22" aria-hidden="true"><rect x="4" y="21" width="8" height="14" rx="4" fill="var(--accent)"/><rect x="16" y="13" width="8" height="22" rx="4" fill="var(--accent)"/><rect x="28" y="5" width="8" height="30" rx="4" fill="var(--accent)"/></svg>이강민의 데이터처리 비서</button>
     <div class="top-actions">
       <button type="button" class="ghost" id="resetBtn">새 대화</button>
       <button type="button" class="ghost" id="openSettings">설정</button>
@@ -1966,7 +1967,9 @@ function openSettings(sec) {
 $("sendForm").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value = ""; handle(v); });
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("sendForm").requestSubmit(); } });
 $("sugg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) handle(b.childNodes[0].textContent); });
-$("resetBtn").addEventListener("click", () => { if (state.busy) return; log.innerHTML = ""; charts.length = 0; state.history = []; document.body.classList.remove("chatting"); greet(); window.scrollTo(0, 0); });
+function goHome() { if (state.busy) return; log.innerHTML = ""; charts.length = 0; state.history = []; document.body.classList.remove("chatting"); greet(); window.scrollTo(0, 0); $("input").focus(); }
+$("resetBtn").addEventListener("click", goHome);
+$("brandBtn").addEventListener("click", goHome);
 $("openSettings").addEventListener("click", () => openSettings());
 $("closeSettings").addEventListener("click", () => $("settings").close());
 $("settings").addEventListener("click", e => { if (e.target === $("settings")) $("settings").close(); });
