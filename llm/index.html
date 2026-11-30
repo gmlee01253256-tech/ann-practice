@@ -238,6 +238,8 @@
         <li><code>regression</code><span>선형회귀 · 2차 비선형회귀 (1차 과제)</span></li>
         <li><code>train_ann</code><span>인공신경망 MLP 학습 (2차 과제)</span></li>
         <li><code>predict</code><span>학습한 모델로 새 값 예측</span></li>
+        <li><code>weather</code><span>실제 날씨 조회 (Open-Meteo)</span></li>
+        <li><code>datetime</code><span>현재 날짜·시각</span></li>
       </ul>
       <p class="hint">회귀와 신경망 코드는 지난 과제 사이트의 경사하강법·역전파 코드를 그대로 가져와 함수로 묶었습니다.</p>
     </section>
@@ -257,6 +259,7 @@
         <button type="button">신경망으로 연비 예측 모델 만들어줘</button>
         <button type="button">무게 3000, 마력 130, 연식 76이면 연비는?</button>
         <button type="button">경사하강법이 뭐야?</button>
+        <button type="button">오늘 부산 날씨 어때?</button>
         <button type="button">오늘 과제하느라 너무 피곤해</button>
       </div>
       <form class="send" id="sendForm">
@@ -1269,6 +1272,8 @@ const TOOLS = {
   regression: { needsData: true, run: toolRegression },
   train_ann: { needsData: true, run: toolTrainAnn },
   predict: { needsData: true, run: toolPredict },
+  weather: { needsData: false, run: (a, b) => toolWeather(a, b) },
+  datetime: { needsData: false, run: (a, b) => toolDatetime(a, b) },
   chat: { needsData: false, run: null }
 };
 const TOOL_ALIASES = {
@@ -1279,6 +1284,7 @@ const TOOL_ALIASES = {
   linear_regression: ["regression", { model: "linear" }], polynomial_regression: ["regression", { model: "polynomial" }],
   nonlinear_regression: ["regression", { model: "polynomial" }], compare_regression: ["regression", { model: "both" }],
   ann: "train_ann", neural_network: "train_ann", mlp: "train_ann", train_neural_network: "train_ann", train_model: "train_ann",
+  get_weather: "weather", forecast: "weather", time: "datetime", date: "datetime", now: "datetime", current_time: "datetime",
   prediction: "predict", none: "chat", answer: "chat", reply: "chat", respond: "chat"
 };
 
@@ -1506,6 +1512,60 @@ function toolPredict(args, bot) {
   };
 }
 
+
+/* ===================== 생활 도구: 날씨 · 현재 시각 ===================== */
+/* 날씨는 무료 공개 API Open-Meteo(키 없음)를 브라우저에서 직접 호출한다 */
+const CITY_EN = { "서울": "Seoul", "부산": "Busan", "대구": "Daegu", "인천": "Incheon", "광주": "Gwangju", "대전": "Daejeon",
+  "울산": "Ulsan", "세종": "Sejong", "제주": "Jeju", "수원": "Suwon", "창원": "Changwon", "포항": "Pohang", "거제": "Geoje",
+  "목포": "Mokpo", "여수": "Yeosu", "전주": "Jeonju", "청주": "Cheongju", "천안": "Cheonan", "춘천": "Chuncheon", "강릉": "Gangneung",
+  "김해": "Gimhae", "통영": "Tongyeong", "진주": "Jinju", "경주": "Gyeongju", "안동": "Andong", "원주": "Wonju", "성남": "Seongnam",
+  "고양": "Goyang", "용인": "Yongin", "부천": "Bucheon", "안산": "Ansan", "평택": "Pyeongtaek", "군산": "Gunsan", "속초": "Sokcho",
+  "도쿄": "Tokyo", "오사카": "Osaka", "베이징": "Beijing", "상하이": "Shanghai", "뉴욕": "New York", "런던": "London", "파리": "Paris" };
+const WMO = { 0: "맑음", 1: "대체로 맑음", 2: "구름 조금", 3: "흐림", 45: "안개", 48: "서리 안개", 51: "약한 이슬비", 53: "이슬비", 55: "강한 이슬비",
+  56: "어는 이슬비", 57: "어는 이슬비", 61: "약한 비", 63: "비", 65: "강한 비", 66: "어는 비", 67: "어는 비", 71: "약한 눈", 73: "눈", 75: "많은 눈",
+  77: "싸락눈", 80: "약한 소나기", 81: "소나기", 82: "강한 소나기", 85: "약한 눈보라", 86: "눈보라", 95: "뇌우", 96: "우박 동반 뇌우", 99: "강한 우박 뇌우" };
+function cityIn(text) { return Object.keys(CITY_EN).find(c => text.includes(c)); }
+async function geocode(name) {
+  const tries = [name.replace(/(특별시|광역시|특별자치시|특별자치도|시|도)$/, ""), CITY_EN[name.replace(/(특별시|광역시|시)$/, "")], name].filter(Boolean);
+  for (const q of [...new Set(tries)]) {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ko&format=json`);
+    if (!r.ok) continue;
+    const j = await r.json();
+    if (j.results && j.results.length) return j.results.find(x => x.country_code === "KR") || j.results[0];
+  }
+  return null;
+}
+async function toolWeather(args, bot) {
+  const city = String(args.city || args.location || args.place || state.lastCity || "서울").trim();
+  let g;
+  try { g = await geocode(city); } catch (e) { throw new ToolError("날씨 서버(Open-Meteo)에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요."); }
+  if (!g) throw new ToolError(`'${city}' 지역을 찾지 못했습니다. 도시 이름으로 다시 말해 주세요.`);
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${g.latitude}&longitude=${g.longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3&wind_speed_unit=ms`;
+  const w = await (await fetch(url)).json();
+  state.lastCity = city;
+  const c = w.current, d = w.daily, place = g.name + (g.admin1 && g.admin1 !== g.name ? ` (${g.admin1})` : "");
+  const card = makeCard(bot, `${place} 날씨`, "weather");
+  const dayName = i => ["오늘", "내일", "모레"][i];
+  addHTML(card, `<div class="big"><div><div class="k">지금 · ${esc(WMO[c.weather_code] || "-")}</div><div class="v ann">${fx(c.temperature_2m, 1)}℃</div></div>
+    <div><div class="k">체감 온도</div><div class="v good">${fx(c.apparent_temperature, 1)}℃</div></div>
+    <div><div class="k">습도 · 바람</div><div class="v good">${fx(c.relative_humidity_2m, 0)}% · ${fx(c.wind_speed_10m, 1)}m/s</div></div></div>
+    <div class="tbl" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>날씨</th><th>최저</th><th>최고</th><th>강수 확률</th></tr></thead><tbody>
+    ${d.time.map((t, i) => `<tr><td>${dayName(i)} ${esc(t.slice(5))}</td><td>${esc(WMO[d.weather_code[i]] || "-")}</td><td>${fx(d.temperature_2m_min[i], 1)}℃</td><td>${fx(d.temperature_2m_max[i], 1)}℃</td><td>${fx(d.precipitation_probability_max[i], 0)}%</td></tr>`).join("")}
+    </tbody></table></div><p class="hint">출처: Open-Meteo (${esc(c.time.replace("T", " "))} 기준)</p>`);
+  const days = d.time.map((t, i) => `${dayName(i)} ${WMO[d.weather_code[i]] || "-"}, 최저 ${fx(d.temperature_2m_min[i], 1)}℃ 최고 ${fx(d.temperature_2m_max[i], 1)}℃, 강수 확률 ${fx(d.precipitation_probability_max[i], 0)}%`);
+  return {
+    summary: `${place}의 현재 날씨(${c.time.replace("T", " ")} 기준): ${WMO[c.weather_code] || "-"}, 기온 ${fx(c.temperature_2m, 1)}℃, 체감 ${fx(c.apparent_temperature, 1)}℃, 습도 ${fx(c.relative_humidity_2m, 0)}%, 바람 ${fx(c.wind_speed_10m, 1)}m/s.\n` + days.join("\n"),
+    note: `${josa(g.name, "은/는")} 지금 ${WMO[c.weather_code] || "-"}, ${fx(c.temperature_2m, 1)}℃(체감 ${fx(c.apparent_temperature, 1)}℃)예요. 오늘 최고 ${fx(d.temperature_2m_max[0], 1)}℃, 최저 ${fx(d.temperature_2m_min[0], 1)}℃이고 강수 확률은 ${fx(d.precipitation_probability_max[0], 0)}%입니다.` + (d.precipitation_probability_max[0] >= 50 ? " 우산 챙기세요!" : "")
+  };
+}
+function toolDatetime(args, bot) {
+  const now = new Date(), days = ["일", "월", "화", "수", "목", "금", "토"];
+  const text = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${days[now.getDay()]}요일 ${now.getHours() < 12 ? "오전" : "오후"} ${now.getHours() % 12 || 12}시 ${now.getMinutes()}분`;
+  const card = makeCard(bot, "현재 날짜와 시각", "datetime");
+  addHTML(card, `<div class="big"><div><div class="k">이 기기의 시계 기준</div><div class="v ann" style="font-size:1.25rem">${esc(text)}</div></div></div>`);
+  return { summary: `현재 시각(사용자 기기 시계): ${text}`, note: `지금은 ${text}입니다.` };
+}
+
 /* ===================== LLM 엔진 (WebLLM · Ollama) ===================== */
 const Engine = {
   kind: null, ready: false, name: "", web: null,
@@ -1621,6 +1681,8 @@ function plannerSystem() {
 - regression: 경사하강법 선형회귀 / 2차 비선형회귀. args: {"x": 입력 열 하나, "y": 예측할 열, "model": "linear" | "polynomial" | "both"}
 - train_ann: 인공신경망(MLP) 학습. args: {"target": 예측할 열, "features": [입력 열들] (비우면 전부), "hidden": [16, 8], "lr": 0.01, "epochs": 1000}
 - predict: 마지막으로 학습한 모델로 예측. args: {"values": {열: 값}}
+- weather: 실제 날씨 조회 (현재 기온, 오늘~모레 예보). args: {"city": 도시 이름 (말하지 않으면 "서울")}
+- datetime: 현재 날짜·요일·시각. args: {}
 - chat: 프로그램 실행 없이 대화만 한다. 인사, 일상 대화, 잡담, 고민 상담, 추천, 개념 질문, 사용법 등 데이터 분석을 요청하지 않은 말은 모두 chat. args: {}
 
 현재 데이터 열: ${cols}
@@ -1650,6 +1712,10 @@ ${recent}
 {"actions": [{"tool": "chat", "args": {}}]}
 사용자: 오늘 시험 끝나서 너무 피곤하다
 {"actions": [{"tool": "chat", "args": {}}]}
+사용자: 오늘 부산 날씨 어때?
+{"actions": [{"tool": "weather", "args": {"city": "부산"}}]}
+사용자: 지금 몇 시야?
+{"actions": [{"tool": "datetime", "args": {}}]}
 사용자: 점심 메뉴 추천해줘
 {"actions": [{"tool": "chat", "args": {}}]}`;
 }
@@ -1682,6 +1748,11 @@ function rulePlan(text) {
   const has = re => re.test(t);
   if (has(/예제|데이터.{0,6}(불러|로드)|(불러|로드).{0,6}데이터|load/)) acts.push({ tool: "load_example", args: {} });
   const nums = [...text.matchAll(/-?\d+(?:\.\d+)?/g)];
+  if (has(/날씨|기온|비 와|비와|비 올|비올|눈 와|우산|미세먼지|더워|추워|덥|춥/) && !has(/연비|회귀|신경망|데이터/)) {
+    acts.push({ tool: "weather", args: { city: cityIn(text) || state.lastCity || "서울" } });
+    return { actions: acts };
+  }
+  if (has(/몇 시|몇시|며칠|무슨 요일|오늘 날짜|현재 시각|지금 시간/)) { acts.push({ tool: "datetime", args: {} }); return { actions: acts }; }
   const wantPredict = has(/예측해|예상|이면|일 때|일때|라면|얼마|predict/) && nums.length > 0 && !has(/모델 만들|학습|회귀 분석/);
   if (wantPredict) {
     const values = {}, words = text;
@@ -1733,7 +1804,7 @@ const SMALLTALK = [
   [/기분|행복|좋아|신나/, "좋은 일이 있으셨나 봐요! 저도 덩달아 기분이 좋아지네요."],
   [/이름|누구|넌 뭐|너는 뭐/, "저는 오픈소스 LLM으로 움직이는 데이터 분석 도우미예요. 일상 대화도 하고, 말로 회귀분석이나 신경망 학습도 실행할 수 있어요."],
   [/시험|과제|공부/, "공부하느라 고생 많으세요. 조금씩 나눠서 하면 생각보다 금방 끝날 거예요. 응원할게요!"],
-  [/날씨|몇 시|시간|뉴스/, "죄송해요, 저는 실시간 정보는 알 수 없어요. 대신 다른 이야기라면 얼마든지 함께할게요."],
+  [/뉴스|주가|환율/, "죄송해요, 뉴스나 주가 같은 실시간 정보는 알 수 없어요. 날씨나 현재 시각은 물어보시면 알려 드릴게요."],
   [/잘 자|굿밤|bye|잘 있어|다음에/, "좋은 하루 마무리하세요! 다음에 또 이야기해요."]
 ];
 function ruleChat(text) {
@@ -1746,12 +1817,12 @@ const planText = p => p.actions.map(a => `${a.tool}(${Object.entries(a.args).fil
 
 function explainMessages(text, results) {
   return [
-    { role: "system", content: "너는 데이터처리개론 수업의 데이터 분석 도우미다. 반드시 한국어로 답한다. 아래 '실행 결과'에 있는 숫자와 사실만 근거로 사용자의 질문에 3~5문장으로 쉽게 설명한다. 실행 결과에 없는 숫자는 절대 만들지 않는다. 표, 코드, 제목은 쓰지 않는다. R²는 1에 가까울수록, MSE·RMSE·MAE는 작을수록 좋다." },
+    { role: "system", content: "너는 친근한 한국어 도우미다(데이터처리개론 수업의 데이터 분석도 돕는다). 반드시 한국어로 답한다. 아래 '실행 결과'에 있는 숫자와 사실만 근거로 사용자의 질문에 3~5문장으로 쉽게 설명한다. 실행 결과에 없는 숫자는 절대 만들지 않는다. 표, 코드, 제목은 쓰지 않는다. R²는 1에 가까울수록, MSE·RMSE·MAE는 작을수록 좋다." },
     { role: "user", content: `질문: ${text}\n\n실행 결과:\n${results.map(r => r.error ? `[${r.tool}] 실패: ${r.error}` : `[${r.tool}] ${r.summary}`).join("\n\n")}` }
   ];
 }
 function chatMessages(text) {
-  const msgs = [{ role: "system", content: `너는 친근하고 다정한 한국어 대화 도우미다. 일상 대화, 잡담, 고민, 추천, 공부 질문 등 무엇이든 자연스럽게 대화한다. 반드시 한국어로, 친구처럼 편하지만 예의 있게 보통 2~5문장으로 답한다. 모르는 사실이나 실시간 정보(오늘 날씨, 뉴스, 현재 시각 등)는 지어내지 말고 모른다고 말한다. 사용자가 원하면 이 사이트의 데이터 분석 기능(예제 데이터 불러오기, 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측)도 안내할 수 있지만, 일상 대화 중에는 굳이 먼저 꺼내지 않는다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
+  const msgs = [{ role: "system", content: `너는 친근하고 다정한 한국어 대화 도우미다. 일상 대화, 잡담, 고민, 추천, 공부 질문 등 무엇이든 자연스럽게 대화한다. 반드시 한국어로, 친구처럼 편하지만 예의 있게 보통 2~5문장으로 답한다. 모르는 사실이나 실시간 정보(뉴스, 주가 등)는 지어내지 말고 모른다고 말한다. 날씨와 현재 시각은 물어보면 조회해 줄 수 있다고 안내한다. 사용자가 원하면 이 사이트의 데이터 분석 기능(예제 데이터 불러오기, 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측)도 안내할 수 있지만, 일상 대화 중에는 굳이 먼저 꺼내지 않는다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
   state.history.slice(-5).forEach(h => { msgs.push({ role: "user", content: h.user }); msgs.push({ role: "assistant", content: h.reply.slice(0, 400) }); });
   msgs.push({ role: "user", content: text });
   return msgs;
