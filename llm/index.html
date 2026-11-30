@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>이강민 비서 · LLM 기반 자동 데이터분석</title>
+<title>이강민의 데이터처리 비서</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  /* 따뜻한 아이보리 바탕 + 테라코타 포인트, 답변은 명조체로 읽기 편하게, 대화창 중심의 차분한 구성 */
+  /* 따뜻한 아이보리 바탕 + 테라코타 포인트. 첫 화면은 가운데 인사와 큰 입력창, 대화가 시작되면 가운데 한 줄 대화 */
   :root {
     --ink: #3d3929; --muted: #84817a; --paper: #faf9f5; --panel: #ffffff; --side: #f5f4ee;
     --line: #e6e3d8; --field: #ffffff; --accent: #c96442; --accent-ink: #ffffff; --accent-soft: #f6e6de;
@@ -32,46 +32,88 @@
     --focus: #a8573c; --user: #3d3c38; --user-ink: #ecebe4; --soft: #2b2b29; color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding-inline: 20px; font-family: var(--font-body); color: var(--ink); line-height: 1.6; background: var(--paper); }
-  header { max-width: 1240px; margin: 0 auto; padding-block: 30px 6px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  .logo { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center;
-    font-family: var(--font-serif); font-size: 1.6rem; font-weight: 600; flex: none; }
-  .head-text { flex: 1 1 420px; min-width: 0; }
-  h1 { font-family: var(--font-serif); font-weight: 500; font-size: 2rem; margin: 0; letter-spacing: -0.01em; line-height: 1.2; }
-  h1 small { font-family: var(--font-body); font-size: 0.95rem; color: var(--muted); font-weight: 400; margin-left: 6px; }
-  header p { margin: 4px 0 0; color: var(--muted); max-width: 80ch; font-size: 0.95rem; }
-  .flow { max-width: 1240px; margin: 14px auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.8rem; }
-  .flow span { background: var(--side); border: 1px solid var(--line); border-radius: 99px; padding: 3px 11px; color: var(--muted); }
-  .flow span.llm { color: var(--accent); border-color: var(--accent-soft); background: var(--accent-soft); }
-  .flow span.prog { color: var(--good); }
-  .flow i { color: var(--muted); font-style: normal; }
-  main {
-    max-width: 1240px; margin: 0 auto; padding-block: 18px 40px;
-    display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 22px; align-items: start;
-  }
-  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
-  .col { display: grid; gap: 14px; min-width: 0; }
-  section { background: var(--side); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; min-width: 0; }
-  h2 { font-size: 0.98rem; font-weight: 600; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  h2 small { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
-  label { display: block; font-size: 0.85rem; font-weight: 500; margin: 10px 0 4px; }
-  .hint { font-size: 0.79rem; color: var(--muted); margin: 6px 0 0; }
-  textarea, input, select {
-    width: 100%; font: inherit; font-size: 0.92rem; color: var(--ink);
-    border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; background: var(--field);
-  }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: var(--font-body); color: var(--ink); line-height: 1.6; background: var(--paper); }
   button {
     font: inherit; font-weight: 500; border-radius: 10px; padding: 8px 14px; cursor: pointer;
     border: 1px solid var(--line); background: var(--panel); color: var(--ink); transition: background .15s, border-color .15s;
   }
   button:hover { border-color: var(--muted); }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); width: 100%; padding: 10px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   button.primary:hover { filter: brightness(1.06); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  button.ghost:hover { background: var(--grid); color: var(--ink); }
+  button.soft { background: var(--grid); border-color: transparent; font-size: .84rem; padding: 4px 11px; border-radius: 8px; }
   button:disabled { opacity: 0.45; cursor: default; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+  textarea, input, select { width: 100%; font: inherit; font-size: 0.92rem; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; background: var(--field); }
   code { font-family: var(--font-mono); font-size: 0.85em; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- 전체 틀: 첫 화면은 가운데 인사 + 입력창, 대화가 시작되면 입력창이 아래로 ---------- */
+  .app { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-serif); font-size: 1rem; font-weight: 500; color: var(--ink); }
+  .brand.hide { visibility: hidden; }
+  body.chatting .brand.hide { visibility: visible; }
+  .top-actions { display: flex; gap: 4px; }
+  .top-actions button { font-size: .84rem; padding: 6px 11px; }
+  .stage { width: min(760px, 100% - 32px); margin: 0 auto; display: flex; flex-direction: column; min-height: 0; }
+  .hero { padding-top: clamp(40px, 16vh, 170px); text-align: center; }
+  .hero h1 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(1.7rem, 4vw, 2.5rem); margin: 0; letter-spacing: -0.01em;
+    display: inline-flex; align-items: center; gap: 14px; line-height: 1.25; text-wrap: balance; }
+  .hero h1 svg { width: clamp(30px, 4vw, 40px); height: auto; flex: none; }
+  .hero p.sub { margin: 8px 0 22px; color: var(--muted); font-size: .95rem; }
+  body.chatting .hero, body.chatting .below, body.chatting .notice { display: none; }
+  .notice { border: 1px solid var(--line); background: var(--panel); border-radius: 16px; padding: 14px 18px; font-size: .9rem; margin-bottom: 8px; text-align: left; }
+  .notice b { font-weight: 600; }
+  .notice .acts { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .notice.ok { display: none; }
+
+  .log { display: none; flex-direction: column; gap: 22px; padding: 10px 0 24px; }
+  body.chatting .log { display: flex; }
+  body.chatting .stage { padding-bottom: 8px; }
+
+  .composer-wrap { position: relative; }
+  body.chatting .composer-wrap { position: sticky; bottom: 0; padding-bottom: 14px; background: linear-gradient(transparent, var(--paper) 24px); padding-top: 18px; }
+  .send { border: 1px solid var(--line); border-radius: 20px; background: var(--panel); padding: 14px 14px 10px 18px;
+    box-shadow: 0 2px 12px rgba(60,50,30,.06); }
+  .send:focus-within { border-color: #d6cfbf; box-shadow: 0 2px 16px rgba(60,50,30,.10); }
+  .send textarea { border: 0; padding: 0; height: 52px; min-height: 26px; max-height: 200px; resize: none; font-size: 1rem; line-height: 1.55; background: transparent; }
+  .send textarea:focus-visible { outline: none; }
+  .send .row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; gap: 8px; }
+  .icon-btn { width: 34px; height: 34px; padding: 0; border-radius: 10px; display: grid; place-items: center; }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .send .right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .chip { font-size: .84rem; color: var(--muted); background: transparent; border: 0; padding: 5px 8px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+  .chip b { color: var(--ink); font-weight: 500; }
+  .chip:hover { background: var(--grid); }
+  .below { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 0; gap: 8px; flex-wrap: wrap; }
+  .sugg-head { display: flex; justify-content: space-between; color: var(--muted); font-size: .9rem; margin: 44px 8px 10px; }
+  body.chatting .sugg-head { display: none; }
+  .sugg { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .sugg button { text-align: left; border-radius: 14px; padding: 12px 14px; background: var(--side); border: 1px solid var(--line); font-weight: 400;
+    font-size: .88rem; display: grid; gap: 4px; min-height: 92px; align-content: start; }
+  .sugg button small { color: var(--muted); font-size: .76rem; }
+  .sugg button:hover { border-color: #d6cfbf; background: var(--panel); }
+  body.chatting .sugg { display: none; }
+  footer { text-align: center; font-size: .76rem; color: var(--muted); padding: 30px 16px 22px; line-height: 1.7; }
+  body.chatting footer { display: none; }
+
+  /* ---------- 설정 창 ---------- */
+  dialog { border: 1px solid var(--line); border-radius: 18px; padding: 0; width: min(560px, 100% - 24px); max-height: 88vh; background: var(--paper); color: var(--ink);
+    box-shadow: 0 20px 60px rgba(30,25,15,.25); }
+  dialog::backdrop { background: rgba(30,25,15,.35); }
+  .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 1; }
+  .dlg-head h2 { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: 1.1rem; }
+  .dlg-body { padding: 14px 18px 18px; display: grid; gap: 12px; }
+  section { background: var(--side); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  section h3 { font-size: 0.95rem; font-weight: 600; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  section h3 small { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+  label { display: block; font-size: 0.85rem; font-weight: 500; margin: 10px 0 4px; }
+  .hint { font-size: 0.79rem; color: var(--muted); margin: 6px 0 0; }
   .btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .btns button { flex: 1; font-size: 0.85rem; }
+  .btns button { flex: 1; font-size: 0.86rem; }
   .msg { font-size: 0.82rem; margin: 8px 0 0; min-height: 1.2em; color: var(--muted); }
   .msg.error { color: #c0392b; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--grid); border-radius: 10px; padding: 3px; gap: 3px; }
@@ -83,42 +125,35 @@
   .pill.load { background: #f7ecd2; color: #9a6b12; } .pill.on { background: #e3eedc; color: #3f6e2f; } .pill.bad { background: #f6dcd6; color: #a33a22; }
   .bar { height: 5px; border-radius: 99px; background: var(--grid); overflow: hidden; margin-top: 10px; }
   .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .drop {
-    display: grid; place-items: center; text-align: center; gap: 2px; cursor: pointer; margin: 0;
-    border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px 10px; background: var(--panel); font-weight: 400;
-  }
+  .drop { display: grid; place-items: center; text-align: center; gap: 2px; cursor: pointer; margin: 0;
+    border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px 10px; background: var(--panel); font-weight: 400; }
   .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
   .drop b { font-size: 0.9rem; font-weight: 500; } .drop span { font-size: 0.78rem; color: var(--muted); }
   .drop:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
-  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .cols { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
   .cols span { font-size: 0.75rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; background: var(--panel); }
   .cols span.cat { border-style: dashed; }
-  .tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 0.83rem; }
-  .tools li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; }
+  .tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.83rem; }
+  .tools li { display: grid; grid-template-columns: 110px 1fr; gap: 0 8px; align-items: baseline; }
   .tools code { font-size: 0.74rem; color: var(--accent); }
   .tools span { color: var(--muted); }
   details.more { font-size: 0.85rem; margin-top: 8px; }
   details.more summary { cursor: pointer; color: var(--muted); }
   details.more textarea { height: 110px; margin-top: 6px; font-family: var(--font-mono); font-size: 0.76rem; white-space: pre; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 0.78rem; }
+  .flow span { background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; color: var(--muted); }
+  .flow span.llm { color: var(--accent); border-color: var(--accent-soft); background: var(--accent-soft); }
+  .flow i { color: var(--muted); font-style: normal; }
 
-  /* ---------- 대화창 ---------- */
-  .chat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 40px); min-height: 560px; max-height: 1100px;
-    padding: 0; position: sticky; top: 20px; background: var(--panel); border-radius: 20px; box-shadow: 0 1px 3px rgba(60,50,30,.05), 0 8px 30px rgba(60,50,30,.05); }
-  @media (max-width: 900px) { .chat { position: static; height: 82vh; } }
-  .chat-head { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .chat-head h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-family: var(--font-serif); font-weight: 500; font-size: 1.08rem; }
-  .chat-head button { font-size: .8rem; padding: 5px 12px; background: transparent; }
-  .log { overflow-y: auto; padding: 22px clamp(16px, 4vw, 48px); display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
+  /* ---------- 대화 내용 ---------- */
   .m { max-width: 100%; min-width: 0; }
-  .m.user { align-self: flex-end; max-width: 78%; background: var(--user); color: var(--user-ink); padding: 9px 16px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .m.user { align-self: flex-end; max-width: 80%; background: var(--user); color: var(--user-ink); padding: 10px 16px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .m.bot { align-self: stretch; display: grid; gap: 10px; }
   .who { font-size: 0.8rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
   .who b { color: var(--ink); font-weight: 600; }
-  .avatar { width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center;
-    font-family: var(--font-serif); font-weight: 600; font-size: 0.85rem; flex: none; }
-  .avatar.lg { width: 30px; height: 30px; border-radius: 9px; font-size: 0.95rem; }
-  .text { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-serif); font-size: 1.02rem; line-height: 1.8; }
+  .avatar { width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
+  .avatar svg { width: 22px; height: 22px; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-serif); font-size: 1.03rem; line-height: 1.85; }
   .text.hint { font-family: var(--font-body); font-size: 0.8rem; line-height: 1.5; }
   .text.thinking { color: var(--muted); }
   .text.thinking::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite; vertical-align: middle; }
@@ -133,7 +168,7 @@
   .card.err { border-color: #e2b1a5; }
   .card.err h3 { color: #b0452c; }
   .card .status { font-family: var(--font-mono); font-size: 0.77rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .chart-box { position: relative; height: 260px; margin-top: 6px; }
+  .chart-box { position: relative; height: 250px; margin-top: 6px; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
   .tbl { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
@@ -154,42 +189,70 @@
   .hbar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); }
   .hbar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   .hbar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .composer { padding: 10px 18px 16px; display: grid; gap: 8px; }
-  .sugg { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-  .sugg button { flex: none; font-size: 0.79rem; font-weight: 400; padding: 5px 12px; border-radius: 99px; background: var(--panel); color: var(--muted); }
-  .sugg button:hover { border-color: var(--accent); color: var(--ink); }
-  .send { position: relative; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); padding: 10px 56px 10px 14px;
-    box-shadow: 0 2px 10px rgba(60,50,30,.06); }
-  .send:focus-within { border-color: var(--focus); }
-  .send textarea { border: 0; padding: 4px 2px; height: 52px; min-height: 30px; max-height: 160px; resize: none; font-size: 0.98rem; line-height: 1.5; background: transparent; }
-  .send textarea:focus-visible { outline: none; }
-  .send button { position: absolute; right: 10px; bottom: 10px; width: 36px; height: 36px; padding: 0; border-radius: 10px; display: grid; place-items: center; }
-  .send button svg { width: 18px; height: 18px; }
-  footer { max-width: 1240px; margin: 0 auto; padding-block: 0 32px; font-size: 0.78rem; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
-
-<header>
-  <div class="logo" aria-hidden="true">이</div>
-  <div class="head-text">
-    <h1>이강민 비서 <small>LLM 기반 자동 데이터분석 시스템</small></h1>
-    <p>오픈소스 LLM으로 움직이는 개인 비서입니다. 일상 대화를 나누다가 분석을 요청하면 지금까지 만든 프로그램(선형·비선형회귀, 인공신경망)을 직접 실행하고 결과를 설명합니다. LLM은 서버 없이 이 브라우저 안에서 돌아갑니다.</p>
+<div class="app">
+  <div class="topbar">
+    <div class="brand hide"><svg viewBox="0 0 40 40" width="22" height="22" aria-hidden="true"><rect x="4" y="21" width="8" height="14" rx="4" fill="var(--accent)"/><rect x="16" y="13" width="8" height="22" rx="4" fill="var(--accent)"/><rect x="28" y="5" width="8" height="30" rx="4" fill="var(--accent)"/></svg>이강민의 데이터처리 비서</div>
+    <div class="top-actions">
+      <button type="button" class="ghost" id="resetBtn">새 대화</button>
+      <button type="button" class="ghost" id="openSettings">설정</button>
+    </div>
   </div>
-</header>
-<div class="flow" aria-label="동작 순서">
-  <span>사용자 문장</span><i>→</i>
-  <span class="llm">오픈소스 LLM: 실행할 프로그램을 JSON으로 결정</span><i>→</i>
-  <span class="prog">JavaScript 프로그램 실행 (회귀 · 신경망 · 날씨)</span><i>→</i>
-  <span>표·그래프</span><i>→</i>
-  <span class="llm">LLM: 결과 숫자로 설명</span>
+
+  <div class="stage">
+    <div class="hero">
+      <h1><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="21" width="8" height="14" rx="4" fill="var(--accent)"/><rect x="16" y="13" width="8" height="22" rx="4" fill="var(--accent)"/><rect x="28" y="5" width="8" height="30" rx="4" fill="var(--accent)"/></svg><span id="greet">이강민님, 좋은 오후예요</span></h1>
+      <p class="sub">이강민의 데이터처리 비서 · 오픈소스 LLM이 대화로 회귀·신경망 프로그램을 실행합니다</p>
+    </div>
+
+    <div class="notice" id="notice">
+      <b>오픈소스 LLM이 아직 연결되지 않았습니다.</b> 연결하면 Qwen2.5 모델이 이 브라우저 안에서 실행되어, 일상 대화와 분석 요청을 직접 판단합니다. 처음 한 번은 약 1GB를 내려받습니다. 연결 전에는 키워드 규칙으로 답합니다.
+      <div class="acts"><button type="button" class="soft" id="quickConnect">LLM 연결</button><button type="button" class="soft" id="noticeSettings">연결 방식 고르기</button></div>
+    </div>
+
+    <div class="log" id="log" aria-live="polite"></div>
+
+    <div class="composer-wrap">
+      <form class="send" id="sendForm">
+        <textarea id="input" placeholder="오늘 어떤 분석을 도와드릴까요?" aria-label="메시지"></textarea>
+        <div class="row">
+          <button type="button" class="icon-btn ghost" id="plusBtn" aria-label="엑셀·CSV 파일 올리기" title="엑셀·CSV 파일 올리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <div class="right">
+            <button type="button" class="chip" id="engineChip" title="LLM 설정"><b>규칙 기반</b> · LLM 미연결</button>
+            <button type="submit" class="icon-btn primary" id="sendBtn" aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </div>
+        </div>
+      </form>
+      <div class="below">
+        <button type="button" class="chip" id="dataChip">데이터 <b id="dataInfo">없음</b> ⌄</button>
+        <button type="button" class="chip" id="exampleChip">예제 데이터 불러오기</button>
+      </div>
+    </div>
+
+    <div class="sugg-head"><span>이렇게 물어보세요</span><span>예시를 누르면 바로 실행돼요</span></div>
+    <div class="sugg" id="sugg">
+      <button type="button">예제 데이터 불러와서 요약해줘<small>데이터 요약</small></button>
+      <button type="button">연비랑 상관이 큰 변수 알려줘<small>상관계수</small></button>
+      <button type="button">마력으로 연비 선형회귀랑 비선형회귀 비교해줘<small>1차 과제 · 회귀</small></button>
+      <button type="button">신경망으로 연비 예측 모델 만들어줘<small>2차 과제 · 인공신경망</small></button>
+      <button type="button">무게 3000, 마력 130, 연식 76이면 연비는?<small>예측</small></button>
+      <button type="button">오늘 부산 날씨 어때?<small>생활 · 날씨</small></button>
+      <button type="button">경사하강법이 뭐야?<small>개념 질문</small></button>
+      <button type="button">오늘 과제하느라 너무 피곤해<small>일상 대화</small></button>
+    </div>
+  </div>
+
+  <footer>데이터처리개론 과제 · 2229374 이강민 · LLM 기반 자동 데이터분석 시스템<br>오픈소스 LLM: Qwen2.5 / Llama 3.2 (WebLLM) 또는 Ollama · 예제 데이터: UCI Auto MPG · 날씨: Open-Meteo · 올린 파일과 대화 내용은 이 브라우저 밖으로 보내지 않습니다.</footer>
 </div>
 
-<main>
-  <div class="col">
-    <section>
-      <h2>1. 오픈소스 LLM <span class="pill off" id="llmPill">연결 안 됨</span></h2>
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="dlg-head"><h2 id="setTitle">설정</h2><button type="button" class="ghost" id="closeSettings">닫기</button></div>
+  <div class="dlg-body">
+    <section id="secLlm">
+      <h3>오픈소스 LLM <span class="pill off" id="llmPill">연결 안 됨</span></h3>
       <div class="seg" role="radiogroup" aria-label="LLM 실행 방식">
         <label><input type="radio" name="engine" value="webllm" checked>브라우저</label>
         <label><input type="radio" name="engine" value="ollama">Ollama</label>
@@ -224,9 +287,8 @@
       <div class="bar" id="barWrap" hidden><div id="bar"></div></div>
       <p class="msg" id="llmMsg"></p>
     </section>
-
-    <section>
-      <h2>2. 데이터 <small id="dataInfo">없음</small></h2>
+    <section id="secData">
+      <h3>데이터</h3>
       <label class="drop" id="drop" for="file">
         <b>엑셀·CSV 파일 올리기</b>
         <span>끌어다 놓거나 눌러서 고르세요</span>
@@ -243,9 +305,8 @@
       <div class="cols" id="colList"></div>
       <p class="msg" id="dataMsg"></p>
     </section>
-
     <section>
-      <h2>LLM이 실행할 수 있는 프로그램</h2>
+      <h3>비서가 실행할 수 있는 프로그램</h3>
       <ul class="tools">
         <li><code>load_example</code><span>예제 데이터 불러오기</span></li>
         <li><code>data_summary</code><span>열·행 수·기본 통계</span></li>
@@ -259,34 +320,12 @@
       </ul>
       <p class="hint">회귀와 신경망 코드는 지난 과제 사이트의 경사하강법·역전파 코드를 그대로 가져와 함수로 묶었습니다.</p>
     </section>
+    <section>
+      <h3>동작 순서</h3>
+      <div class="flow"><span>사용자 문장</span><i>→</i><span class="llm">LLM: 실행할 프로그램을 JSON으로 결정</span><i>→</i><span>JavaScript 프로그램 실행</span><i>→</i><span>표·그래프</span><i>→</i><span class="llm">LLM: 결과 설명</span></div>
+    </section>
   </div>
-
-  <section class="chat">
-    <div class="chat-head">
-      <h2><span class="avatar lg" aria-hidden="true">이</span>이강민 비서</h2>
-      <button type="button" id="resetBtn">새 대화</button>
-    </div>
-    <div class="log" id="log" aria-live="polite"></div>
-    <div class="composer">
-      <div class="sugg" id="sugg">
-        <button type="button">예제 데이터 불러와서 요약해줘</button>
-        <button type="button">연비랑 상관이 큰 변수 알려줘</button>
-        <button type="button">마력으로 연비 선형회귀랑 비선형회귀 비교해줘</button>
-        <button type="button">신경망으로 연비 예측 모델 만들어줘</button>
-        <button type="button">무게 3000, 마력 130, 연식 76이면 연비는?</button>
-        <button type="button">경사하강법이 뭐야?</button>
-        <button type="button">오늘 부산 날씨 어때?</button>
-        <button type="button">오늘 과제하느라 너무 피곤해</button>
-      </div>
-      <form class="send" id="sendForm">
-        <textarea id="input" placeholder="이강민 비서에게 무엇이든 물어보세요" aria-label="메시지"></textarea>
-        <button type="submit" class="primary" id="sendBtn" aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-      </form>
-    </div>
-  </section>
-</main>
-
-<footer>데이터처리개론 과제 · 2229374 이강민 · 오픈소스 LLM: Qwen2.5 / Llama 3.2 (WebLLM, MLC) 또는 Ollama · 예제 데이터: Quinlan, R. (1993). Auto MPG, UCI Machine Learning Repository · 올린 파일과 대화 내용은 이 브라우저 밖으로 보내지 않습니다.</footer>
+</dialog>
 
 <script type="text/plain" id="exampleData">cylinders,displacement,horsepower,weight,acceleration,model_year,origin,mpg
 8,307.0,130.0,3504,12.0,70,usa,18.0
@@ -1250,11 +1289,11 @@ function mentions(text) {
 /* ===================== 대화창 출력 ===================== */
 const log = $("log");
 const charts = [];
-function scrollDown() { log.scrollTop = log.scrollHeight; }
+function scrollDown() { window.scrollTo(0, document.documentElement.scrollHeight); }
 function addUser(text) { const d = document.createElement("div"); d.className = "m user"; d.textContent = text; log.appendChild(d); scrollDown(); }
 function addBot(who) {
   const d = document.createElement("div"); d.className = "m bot";
-  d.innerHTML = `<div class="who"><span class="avatar" aria-hidden="true">이</span><b>이강민 비서</b><span>${esc(who)}</span></div>`;
+  d.innerHTML = `<div class="who"><span class="avatar"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="21" width="8" height="14" rx="4" fill="var(--accent)"/><rect x="16" y="13" width="8" height="22" rx="4" fill="var(--accent)"/><rect x="28" y="5" width="8" height="30" rx="4" fill="var(--accent)"/></svg></span><b>데이터처리 비서</b><span>${esc(who)}</span></div>`;
   log.appendChild(d); scrollDown();
   return d;
 }
@@ -1630,7 +1669,13 @@ async function ollamaComplete(messages, json, onToken) {
   return out;
 }
 
-function setPill(cls, text) { const p = $("llmPill"); p.className = "pill " + cls; p.textContent = text; }
+function setPill(cls, text) {
+  const p = $("llmPill"); p.className = "pill " + cls; p.textContent = text;
+  const chip = $("engineChip");
+  if (cls === "on") { chip.innerHTML = `<b>${esc(Engine.name)}</b>`; $("notice").classList.add("ok"); }
+  else if (cls === "load") chip.innerHTML = `<b>LLM</b> · 불러오는 중`;
+  else if (!Engine.ready) chip.innerHTML = `<b>규칙 기반</b> · LLM 미연결`;
+}
 function llmMsg(text, err) { $("llmMsg").className = err ? "msg error" : "msg"; $("llmMsg").textContent = text; }
 const engineChoice = () => document.querySelector("input[name=engine]:checked").value;
 document.querySelectorAll("input[name=engine]").forEach(r => r.addEventListener("change", () => {
@@ -1659,6 +1704,7 @@ async function connect() {
       Engine.web = await webllm.CreateMLCEngine(id, { initProgressCallback: p => {
         $("bar").style.width = Math.round((p.progress || 0) * 100) + "%";
         llmMsg(p.text.replace(/\[.*?\]\s*/, "").slice(0, 140));
+        $("engineChip").innerHTML = `<b>LLM</b> · 불러오는 중 ${Math.round((p.progress || 0) * 100)}%`;
       } });
       jsonModeOK = true;
       Object.assign(Engine, { kind: "webllm", ready: true, name: id.replace(/-q4f16_1-MLC$/, "") });
@@ -1680,6 +1726,7 @@ async function connect() {
   } catch (e) {
     if (Engine.kind !== "webllm" || !Engine.web) Engine.ready = false;
     setPill("bad", "실패"); llmMsg(e.message || String(e), true);
+    if (!$("settings").open) openSettings("secLlm");
   } finally { btn.disabled = false; }
 }
 $("loadLlm").addEventListener("click", connect);
@@ -1691,7 +1738,7 @@ function plannerSystem() {
   const M = state.model;
   const model = !M ? "없음" : M.type === "ann" ? `인공신경망 (목표 ${M.target}, 입력 ${M.design.spec.map(s => s.name).join(", ")})` : `회귀 (x=${M.x}, y=${M.y})`;
   const recent = state.history.slice(-3).map(h => `사용자: ${h.user}\n실행: ${h.did}`).join("\n") || "없음";
-  return `너는 '이강민 비서'라는 이름의 개인 비서이며, 데이터 분석 프로그램을 조작한다. 사용자의 말을 읽고 실행할 도구를 골라 JSON 하나로만 답한다. 설명 문장은 쓰지 않는다.
+  return `너는 '이강민의 데이터처리 비서'라는 이름의 개인 비서이며, 데이터 분석 프로그램을 조작한다. 사용자의 말을 읽고 실행할 도구를 골라 JSON 하나로만 답한다. 설명 문장은 쓰지 않는다.
 
 도구 목록:
 - load_example: 예제 데이터(자동차 연비 Auto MPG)를 불러온다. args: {}
@@ -1816,13 +1863,13 @@ const FAQ = [
 ];
 /* LLM 없이 쓸 때의 간단한 일상 대화 */
 const SMALLTALK = [
-  [/안녕|하이|hello|hi\b|반가/, "안녕하세요! 이강민 비서예요. 오늘 하루는 어떠세요?"],
+  [/안녕|하이|hello|hi\b|반가/, "안녕하세요, 이강민님! 오늘 하루는 어떠세요?"],
   [/고마워|감사|땡큐|thank/, "천만에요! 언제든 편하게 말 걸어 주세요."],
   [/피곤|힘들|지쳤|졸려/, "많이 지치셨군요. 오늘은 무리하지 말고 잠깐이라도 푹 쉬어 보세요. 따뜻한 차 한 잔도 도움이 될 거예요."],
   [/심심|지루/, "심심할 땐 산책을 하거나 좋아하는 노래를 들어 보는 건 어때요? 아니면 저랑 자동차 연비 데이터로 신경망을 학습시켜 보는 것도 재미있어요."],
   [/배고|점심|저녁|메뉴|뭐 먹/, "따뜻한 국밥이나 김치찌개 어때요? 가볍게 먹고 싶다면 샌드위치나 샐러드도 좋아요."],
   [/기분|행복|좋아|신나/, "좋은 일이 있으셨나 봐요! 저도 덩달아 기분이 좋아지네요."],
-  [/이름|누구|넌 뭐|너는 뭐/, "저는 이강민 비서예요. 오픈소스 LLM으로 움직이는 개인 비서예요. 일상 대화도 하고, 말로 회귀분석이나 신경망 학습도 실행할 수 있어요."],
+  [/이름|누구|넌 뭐|너는 뭐/, "저는 이강민의 데이터처리 비서예요. 오픈소스 LLM으로 움직여요. 일상 대화도 하고, 말로 회귀분석이나 신경망 학습도 실행할 수 있어요."],
   [/시험|과제|공부/, "공부하느라 고생 많으세요. 조금씩 나눠서 하면 생각보다 금방 끝날 거예요. 응원할게요!"],
   [/뉴스|주가|환율/, "죄송해요, 뉴스나 주가 같은 실시간 정보는 알 수 없어요. 날씨나 현재 시각은 물어보시면 알려 드릴게요."],
   [/잘 자|굿밤|bye|잘 있어|다음에/, "좋은 하루 마무리하세요! 다음에 또 이야기해요."]
@@ -1837,12 +1884,12 @@ const planText = p => p.actions.map(a => `${a.tool}(${Object.entries(a.args).fil
 
 function explainMessages(text, results) {
   return [
-    { role: "system", content: "너는 '이강민 비서'라는 이름의 친근한 한국어 개인 비서다(데이터처리개론 수업의 데이터 분석도 돕는다). 반드시 한국어로 답한다. 아래 '실행 결과'에 있는 숫자와 사실만 근거로 사용자의 질문에 3~5문장으로 쉽게 설명한다. 실행 결과에 없는 숫자는 절대 만들지 않는다. 표, 코드, 제목은 쓰지 않는다. R²는 1에 가까울수록, MSE·RMSE·MAE는 작을수록 좋다." },
+    { role: "system", content: "너는 '이강민의 데이터처리 비서'라는 이름의 친근한 한국어 개인 비서다(데이터처리개론 수업의 데이터 분석도 돕는다). 반드시 한국어로 답한다. 아래 '실행 결과'에 있는 숫자와 사실만 근거로 사용자의 질문에 3~5문장으로 쉽게 설명한다. 실행 결과에 없는 숫자는 절대 만들지 않는다. 표, 코드, 제목은 쓰지 않는다. R²는 1에 가까울수록, MSE·RMSE·MAE는 작을수록 좋다." },
     { role: "user", content: `질문: ${text}\n\n실행 결과:\n${results.map(r => r.error ? `[${r.tool}] 실패: ${r.error}` : `[${r.tool}] ${r.summary}`).join("\n\n")}` }
   ];
 }
 function chatMessages(text) {
-  const msgs = [{ role: "system", content: `너는 '이강민 비서'라는 이름의 친근하고 다정한 한국어 개인 비서다. 이름을 물으면 이강민 비서라고 소개한다. 일상 대화, 잡담, 고민, 추천, 공부 질문 등 무엇이든 자연스럽게 대화한다. 반드시 한국어로, 친구처럼 편하지만 예의 있게 보통 2~5문장으로 답한다. 모르는 사실이나 실시간 정보(뉴스, 주가 등)는 지어내지 말고 모른다고 말한다. 날씨와 현재 시각은 물어보면 조회해 줄 수 있다고 안내한다. 사용자가 원하면 이 사이트의 데이터 분석 기능(예제 데이터 불러오기, 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측)도 안내할 수 있지만, 일상 대화 중에는 굳이 먼저 꺼내지 않는다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
+  const msgs = [{ role: "system", content: `너는 '이강민의 데이터처리 비서'라는 이름의 친근하고 다정한 한국어 개인 비서다. 사용자는 이강민님이다. 이름을 물으면 이강민의 데이터처리 비서라고 소개한다. 일상 대화, 잡담, 고민, 추천, 공부 질문 등 무엇이든 자연스럽게 대화한다. 반드시 한국어로, 친구처럼 편하지만 예의 있게 보통 2~5문장으로 답한다. 모르는 사실이나 실시간 정보(뉴스, 주가 등)는 지어내지 말고 모른다고 말한다. 날씨와 현재 시각은 물어보면 조회해 줄 수 있다고 안내한다. 사용자가 원하면 이 사이트의 데이터 분석 기능(예제 데이터 불러오기, 상관계수, 산점도, 선형·2차 회귀, 인공신경망 학습, 값 예측)도 안내할 수 있지만, 일상 대화 중에는 굳이 먼저 꺼내지 않는다. 현재 데이터: ${state.table ? state.name + " (" + state.table.header.join(", ") + ")" : "없음"}.` }];
   state.history.slice(-5).forEach(h => { msgs.push({ role: "user", content: h.user }); msgs.push({ role: "assistant", content: h.reply.slice(0, 400) }); });
   msgs.push({ role: "user", content: text });
   return msgs;
@@ -1852,10 +1899,11 @@ async function handle(text) {
   text = text.trim();
   if (!text || state.busy) return;
   state.busy = true; $("sendBtn").disabled = true;
+  document.body.classList.add("chatting");
   addUser(text);
   const useLLM = Engine.ready && Engine.kind !== "rule";
   const bot = addBot(useLLM ? Engine.name : "규칙 기반");
-  if (!Engine.ready) addText(bot, "LLM이 아직 연결되지 않아 키워드 규칙으로 처리합니다. 왼쪽 ‘LLM 연결’을 누르면 오픈소스 LLM이 판단합니다.", "hint");
+  if (!Engine.ready) addText(bot, "LLM이 아직 연결되지 않아 키워드 규칙으로 처리합니다. 위 설정에서 ‘LLM 연결’을 누르면 오픈소스 LLM이 판단합니다.", "hint");
   const thinking = addText(bot, useLLM ? "LLM이 실행할 프로그램을 고르는 중" : "처리 중", "thinking");
   let plan = null, raw = "", source = useLLM ? "LLM" : "규칙", llmErr = null;
   try {
@@ -1904,16 +1952,30 @@ async function handle(text) {
   }
 }
 
-function welcome() {
-  const bot = addBot("안내");
-  addText(bot, "안녕하세요, 이강민 비서입니다. 왼쪽에서 오픈소스 LLM을 연결한 뒤 편하게 말을 걸어 주세요. 일상 대화도 되고, 분석을 말로 요청하면 프로그램을 실행합니다.\n예) “예제 데이터 불러와서 요약해줘”, “마력으로 연비 선형회귀랑 비선형회귀 비교해줘”, “신경망으로 연비 예측 모델 만들어줘”\n엑셀·CSV 파일을 올리면 그 데이터로도 분석할 수 있습니다.");
+function greet() {
+  const h = new Date().getHours();
+  $("greet").textContent = `이강민님, ${h < 5 ? "늦은 밤이에요" : h < 12 ? "좋은 아침이에요" : h < 18 ? "좋은 오후예요" : "좋은 저녁이에요"}`;
+}
+function openSettings(sec) {
+  const d = $("settings");
+  if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+  if (sec) $(sec).scrollIntoView({ block: "start" });
 }
 
 /* ===================== 화면 이벤트 ===================== */
 $("sendForm").addEventListener("submit", e => { e.preventDefault(); const v = $("input").value; $("input").value = ""; handle(v); });
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("sendForm").requestSubmit(); } });
-$("sugg").addEventListener("click", e => { if (e.target.tagName === "BUTTON") handle(e.target.textContent); });
-$("resetBtn").addEventListener("click", () => { if (state.busy) return; log.innerHTML = ""; charts.length = 0; state.history = []; welcome(); });
+$("sugg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) handle(b.childNodes[0].textContent); });
+$("resetBtn").addEventListener("click", () => { if (state.busy) return; log.innerHTML = ""; charts.length = 0; state.history = []; document.body.classList.remove("chatting"); greet(); window.scrollTo(0, 0); });
+$("openSettings").addEventListener("click", () => openSettings());
+$("closeSettings").addEventListener("click", () => $("settings").close());
+$("settings").addEventListener("click", e => { if (e.target === $("settings")) $("settings").close(); });
+$("noticeSettings").addEventListener("click", () => openSettings("secLlm"));
+$("engineChip").addEventListener("click", () => openSettings("secLlm"));
+$("dataChip").addEventListener("click", () => openSettings("secData"));
+$("quickConnect").addEventListener("click", connect);
+$("plusBtn").addEventListener("click", () => $("file").click());
+$("exampleChip").addEventListener("click", () => { loadExampleData(); dataMsg("예제 데이터를 불러왔습니다."); });
 function dataMsg(t, err) { $("dataMsg").className = err ? "msg error" : "msg"; $("dataMsg").textContent = t; }
 $("exampleBtn").addEventListener("click", () => { loadExampleData(); dataMsg("예제 데이터를 불러왔습니다. 이제 대화로 분석해 보세요."); });
 $("pasteBtn").addEventListener("click", () => {
@@ -1934,7 +1996,7 @@ const drop = $("drop");
 ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", e => { if (e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]); });
 if (!navigator.gpu) { llmMsg("이 브라우저에는 WebGPU가 없어 ‘브라우저’ 방식을 쓸 수 없습니다. Ollama나 ‘LLM 없이’를 고르세요.", true); }
-welcome();
+greet();
 </script>
 </body>
 </html>
